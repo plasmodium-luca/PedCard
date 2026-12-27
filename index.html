@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.23</title>
+  <title>PedCard Imperial v7.33</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -454,6 +454,7 @@
   <button class="tab-button" id="tab-btn-echo"    onclick="switchTab('echo')"    style="display:none;">Echo</button>
   <button class="tab-button" id="tab-btn-echophn" onclick="switchTab('echophn')" style="display:none;">Echo pełne</button>
   <button class="tab-button" id="tab-btn-echoext" onclick="switchTab('echoext')" style="display:none;">Echo rozszerzone</button>
+  <button class="tab-button" id="tab-btn-fetal"   onclick="switchTab('fetal')">Płód</button>
   <button class="tab-button" onclick="switchTab('ekg')">EKG</button>
   <button class="tab-button" id="tab-btn-cmr" onclick="switchTab('cmr')">cMR</button>
   <button class="tab-button" onclick="switchTab('refs')">Źródła</button>
@@ -953,6 +954,13 @@
       <div id="echoext_main"></div>
     </div>
   </div><!-- end tab-echoext -->
+
+  <!-- KARTA PŁÓD -->
+  <div id="tab-fetal" class="tab-panel">
+    <div style="padding:1rem 1.5rem;max-width:1760px;margin:0 auto;">
+      <div id="fetal_main"></div>
+    </div>
+  </div><!-- end tab-fetal -->
 
 
 
@@ -2811,6 +2819,9 @@
 
     // Echo rozszerzone: wymiary, których nie ma w Konsultacji
     Object.keys(_extValues).forEach(k => { delete _extValues[k]; });
+
+    // Płód
+    resetFetal();
 
     // Konsultacja
     ['k_RVDD','k_IVSd','k_LVEDD','k_LVESD','k_LVPWd',
@@ -4792,6 +4803,8 @@
     document.querySelectorAll('.tab-panel').forEach(panel=>{
       panel.classList.toggle('active-tab', panel.id === 'tab-' + name);
     });
+    // Karta pacjenta dotyczy dziecka (wzrost, masa, wiek), więc w karcie Płód jest ukryta
+    document.getElementById('global-patient-card').style.display = name==='fetal' ? 'none' : '';
     const resetBtn = document.getElementById('btn_reset_echo');
     if(resetBtn) resetBtn.style.display = 'block';
     // Synchronizuj dane przy zmianie zakładki
@@ -4800,6 +4813,7 @@
     if(name==='ekg'){ recalcHR(); recalcREKG(); }
     if(name==='konsultacja') recalcKons();
     if(name==='echoext') recalcEchoExt();
+    if(name==='fetal') recalcFetal();
     if(name==='cmr') { cmrRecalc(); setTimeout(()=>{ const p=document.getElementById('cmr_pwd'); if(p&&p.closest('#cmr_lock')&&p.closest('#cmr_lock').style.display!=='none') p.focus(); },50); }
   }
   // ── Spoczynkowe EKG (Bratincskák 2020) ─────────────────────────────
@@ -6581,6 +6595,351 @@
       <details class="ext-about"><summary>O normach: kogo badano i jaki wzór BSA</summary>
         <p>Zakres przy każdej normie to średnia ±2 SD. Poza zakresem badanej grupy z-score się nie liczy. Normy z różnych grup pomiaru nie są zamienne: porównuj z tą, która odpowiada sposobowi pomiaru. Prace Cantinottiego pochodzą od jednego zespołu i nie są od siebie niezależne.</p>
         <div class="ext-scroll"><table><tr><th>Praca</th><th>Badana grupa</th><th>BSA</th></tr>${Object.values(EXT_SRC).map(s=>`<tr><td>${s.n}</td><td>${s.kto}</td><td>${s.bsa}</td></tr>`).join('')}</table></div>
+      </details>`;
+  }
+
+  // ══════════════════════════════════════════
+  // PŁÓD: z-score wymiarów serca płodu według tygodnia ciąży, FL i BPD
+  // Parametry jak na echocardionorm.altervista.org/fetalzscores.html, ale wzory NIE są stamtąd przepisane:
+  // strona ma błędy (40 z 51 wzorów Schneidera różni się od pracy). Pochodzenie każdej normy: FET_SRC.
+  // ══════════════════════════════════════════
+  (function(){
+    const s=document.createElement('style');
+    s.textContent=`
+      .fet-in{display:flex;flex-wrap:wrap;gap:0.6rem 1.4rem;align-items:flex-end;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.9rem;margin-bottom:0.7rem;}
+      .fet-in label.fet-l{display:block;font-size:0.72rem;font-weight:700;color:#742a2a;margin-bottom:0.2rem;}
+      .fet-in input[type=number]{width:70px;padding:0.35rem 0.4rem;border:1.5px solid #feb2b2;border-radius:6px;font-size:0.9rem;}
+      .fet-in button{padding:0.35rem 0.8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.75rem;font-weight:700;cursor:pointer;}
+      .fet-u{font-size:0.72rem;color:#718096;}
+      .fet-boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 0.7rem;align-items:start;}
+      @media(max-width:1259px){.fet-boxes{grid-template-columns:repeat(2,minmax(0,1fr));}}
+      @media(max-width:760px){.fet-boxes{grid-template-columns:minmax(0,1fr);}}
+      .fet-boxes .ext-param{padding-left:0.6rem;padding-right:0.6rem;}
+      .fet-boxes .ext-label{font-size:0.8rem;}
+      .fet-boxes .ext-head input{width:56px;}
+      .fet-opis-opt{display:flex;flex-wrap:wrap;gap:0.4rem 1.2rem;align-items:center;margin-bottom:0.5rem;font-size:0.8rem;color:#4a5568;}
+      .fet-opis-opt select{padding:0.3rem 0.4rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;font-size:0.8rem;}
+      .fet-opis-opt button{padding:0.3rem 0.7rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.75rem;font-weight:700;cursor:pointer;}
+      #fet_opis{width:100%;min-height:10rem;padding:0.7rem;border:1.5px solid #feb2b2;border-radius:8px;background:#fff;font-size:0.85rem;font-family:'Segoe UI',sans-serif;line-height:1.7;outline:none;white-space:pre-wrap;word-break:break-word;}
+      #fet_opis:empty::before{content:attr(data-pusty);color:#a0aec0;}
+      .fet-copy{margin-top:0.5rem;padding:0.4rem 1.1rem;background:#e00020;color:#fff;border:none;border-radius:7px;font-size:0.82rem;font-weight:700;cursor:pointer;}
+      .fet-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,58px);gap:0.25rem;align-items:center;padding:0.2rem 0;border-top:1px solid #f7fafc;}
+      .fet-row .ext-src{font-weight:400;color:#4a5568;}
+      .fet-i{width:15px;height:15px;padding:0;border:1px solid #a0aec0;border-radius:50%;background:#fff;color:#4a5568;font:italic 700 0.62rem/1 Georgia,serif;cursor:help;vertical-align:1px;position:relative;}
+      .fet-i::before{content:'';position:absolute;inset:-8px;}
+      .fet-i.fet-warn{border-color:#c05621;background:#feebcb;color:#c05621;}
+      #fet_tip{position:fixed;z-index:9000;max-width:240px;padding:0.4rem 0.6rem;border-radius:6px;background:#2d3748;color:#fff;font-size:0.74rem;line-height:1.35;pointer-events:none;}
+      .fet-more{display:flex;width:100%;align-items:center;justify-content:space-between;padding:0.45rem 0.8rem;border:none;border-top:1px solid #edf2f7;background:#fffafa;font:inherit;font-size:0.78rem;font-weight:700;color:#742a2a;cursor:pointer;text-align:left;}
+      .fet-more-icon{font-size:1rem;color:#e00020;}
+      .fet-colh{font-size:0.66rem;font-weight:700;color:#742a2a;text-align:center;}
+      .fet-cell{text-align:center;}
+      .fet-cell .ext-rng{text-align:center;font-size:0.65rem;white-space:nowrap;}
+      .fet-outrow{grid-column:2 / -1;text-align:center;}
+      .fet-ocena{font-size:0.72rem;padding:0 3px;border-radius:3px;white-space:nowrap;}
+      @media(max-width:520px){.fet-row{grid-template-columns:repeat(3,1fr);} .fet-row>div:first-child,.fet-outrow{grid-column:1 / -1;}}
+    `;
+    document.head.appendChild(s);
+  })();
+
+  // ga: zakres tygodni [od, do) badanej grupy; zal: tygodnie [od, do) zalecane przez autorów; full: praca liczy wiek w ukończonych tygodniach
+  const FET_SRC={
+    sch:{n:'Schneider 2005',ga:[15,40],full:true,kto:'130 płodów, 15–39 tygodni',
+      skad:'Wzory z pracy (tabele 1–3). Wiek w ukończonych tygodniach. Naczynia i zastawki tętnicze w skurczu, zastawki przedsionkowo-komorowe i komory w rozkurczu.',
+      ref:'Ultrasound Obstet Gynecol 2005;26:599–605',doi:'10.1002/uog.2597'},
+    // Lussier: tylko LVEDD, pole serca i obwód klatki według wieku, jako norma od–do bez z-score: średnia ± 2 × RMSE z tabeli 1 pracy. Rozrzut w pracy jest jednakowy dla wszystkich tygodni, dlatego przed 22. tygodniem zakres jest za szeroki i nie jest pokazywany. Pozostałych wzorów z tabeli 1 nie użyto: współczynniki są zbyt mocno zaokrąglone, a FL i BPD są w nich numerami przedziałów. Nomogramy z pracy zaniżają odchylenia. Tekst w tabeli jest skrócony celowo.
+    lus:{n:'Lussier 2020',ga:[22,39],kto:'575 płodów, 14–38 tygodni (Tajwan)',
+      skad:'Cholera wie, jak to policzyć.',
+      ref:'PLoS One 2020;15:e0233179',doi:'10.1371/journal.pone.0233179'},
+    lee:{n:'Lee 2010',ga:[17,42],kto:'2735 płodów, 17–41 tygodni (USA)',
+      skad:'Wzory z pracy (tabele 1 i 2). Zastawki tętnicze pod koniec skurczu, komory i obwód serca w rozkurczu.',
+      ref:'Ultrasound Obstet Gynecol 2010;35:28–34',doi:'10.1002/uog.7483'},
+    kri:{n:'Krishnan 2016',ga:[12,40],zal:[18,36],kto:'296–414 płodów na wymiar, 12–39 tygodni (Waszyngton); autorzy zalecają normy głównie dla 18–35 tygodni',
+      skad:'Wzory z pracy (tabele 4A–4C). LPA według FL pominięto: wzór wydrukowany w pracy daje około 14 mm przy FL 53 mm, a wzór według wieku około 3,4 mm. Zastawki tętnicze pod koniec skurczu, przedsionkowo-komorowe i długości komór pod koniec rozkurczu.',
+      ref:'J Am Soc Echocardiogr 2016;29:1197–1206',doi:'10.1016/j.echo.2016.08.019'},
+  };
+
+  // Wzory w kolejności [wiek w tygodniach, FL, BPD]; null = brak wzoru, 'err' = wzór pominięty, bo w pracy jest błąd druku.
+  // P: ln y = c + m·ln x, z = (ln y − ln ŷ)/s; wymiar, FL i BPD w cm (pola w cm²)
+  const _fP=(c,m,s)=>({t:'ln',f:x=>c+m*Math.log(x),s:()=>s});
+  // W: wielomian b0 + b1·x + b2·x² + b3·x³ dla ln y, √y albo y; jednostki jak wyżej
+  const _fW=(t,b,s)=>({t,f:x=>b.reduce((a,k,i)=>a+k*Math.pow(x,i),0),s:()=>s});
+  // L: średnia i SD liniowe; wymiar, FL i BPD w mm
+  const _fL=(a,b,sa,sb)=>({t:'lin',mm:true,f:x=>a*x+b,s:x=>sa*x+sb});
+
+  // n: normy z z-score; r: normy od–do według wieku [a, b, RMSE], średnia = a·tydzień + b w cm (pola w cm²)
+  const FET_PARAMS={
+    AoV:{l:'Zastawka aortalna (pierścień)',n:{
+      sch:[_fP(-5.019,1.263,.1282),_fP(-2.274,.8972,.1103),_fP(-2.848,1.039,.1307)],
+      lee:[_fL(.288,-2.59,.0165,.064),_fL(.119,-.577,.0054,.239),_fL(.099,-1.49,.0063,.111)],
+      kri:[_fW('ln',[-5.4177,.3589,-.00975,.0000975],.1082),_fW('ln',[-2.8948,.6748,-.0765,.00379],.1145),_fW('ln',[-3.9474,.9568,-.1089,.00491],.111)]},
+      met:{sch:'Pomiar w skurczu.',lee:'Pomiar pod koniec skurczu.',kri:'Pomiar pod koniec skurczu.'}},
+    AscAo:{l:'Aorta wstępująca',n:{
+      sch:[_fP(-4.886,1.261,.1330),_fP(-2.141,.8968,.1225),_fP(-2.758,1.060,.1227)],
+      kri:[_fW('ln',[-4.8807,.34,-.00994,.000111],.1417),_fW('ln',[-2.5207,.6271,-.0835,.00529],.1461),_fW('ln',[-3.5165,.9028,-.1113,.00555],.1454)]}},
+    Isthm:{l:'Cieśń aorty',n:{
+      kri:[_fW('lin',[-.0556,.0141],.0339),_fW('lin',[.0834,.0366,.0019],.035),_fW('lin',[-.1064,.1147,-.0127,.00075],.0359)]}},
+    DescAo:{l:'Aorta zstępująca',n:{
+      sch:[_fP(-5.365,1.360,.1216),_fP(-2.368,.9415,.1224),_fP(-2.998,1.101,.1332)],
+      kri:[_fW('ln',[-4.1357,.2572,-.00673,.0000689],.1397),_fW('ln',[-2.0825,.3306,-.0139],.149),_fW('ln',[-2.8563,.5808,-.0569,.00251],.1441)]}},
+    DA:{l:'Przewód tętniczy',n:{
+      sch:[_fP(-4.440,1.013,.1913),_fP(-2.251,.7370,.1830),_fP(-2.694,.8236,.2042)],
+      kri:[_fW('lin',[-.6004,.0884,-.00273,.0000351],.0605),_fW('lin',[-.0161,.1828,-.0287,.00234],.0612),_fW('lin',[-.2274,.2229,-.0286,.00166],.0616)]},
+      met:{kri:'Projekcja strzałkowa lub krótka oś. Norma wyraźnie większa niż w pozostałych pracach.'}},
+    PV:{l:'Zastawka płucna (pierścień)',n:{
+      sch:[_fP(-5.114,1.352,.1208),_fP(-2.148,.9437,.1110),_fP(-2.813,1.126,.1171)],
+      lee:[_fL(.312,-2.73,.0253,-.048),_fL(.128,-.527,.0103,.15),_fL(.108,-1.56,.0091,.0338)],
+      kri:[_fW('ln',[-5.1029,.3475,-.00933,.0000925],.1222),_fW('ln',[-2.7235,.7101,-.0858,.00453],.1233),_fW('ln',[-3.7118,.95,-.1084,.00491],.1251)]},
+      met:{sch:'Pomiar w skurczu.',lee:'Pomiar pod koniec skurczu.',kri:'Pomiar pod koniec skurczu.'}},
+    MPA:{l:'Pień płucny (MPA)',n:{
+      sch:[_fP(-5.025,1.347,.1570),_fP(-2.072,.9465,.1645),_fP(-2.774,1.144,.1455)],
+      kri:[_fW('ln',[-5.7996,.4392,-.0131,.000143],.1248),_fW('ln',[-2.7348,.7538,-.1002,.00576],.1209),_fW('ln',[-3.8461,1.0486,-.1278,.00606],.1207)]}},
+    RPA:{l:'Prawa tętnica płucna (RPA)',n:{
+      sch:[_fP(-5.307,1.230,.1802),_fP(-2.623,.8685,.1780),_fP(-3.223,1.025,.1813)],
+      kri:[_fW('sqrt',[.2409,.0123],.0383),_fW('sqrt',[.3308,.0471],.0402),_fW('sqrt',[.2934,.0416],.0392)]}},
+    LPA:{l:'Lewa tętnica płucna (LPA)',n:{
+      sch:[_fP(-5.390,1.231,.1966),_fP(-2.785,.9219,.1935),_fP(-3.383,1.062,.2001)],
+      kri:[_fW('lin',[-.0366,.0134],.0335),'err',_fW('lin',[-.1345,.1386,-.0176,.00105],.0351)]}},
+    MV:{l:'Zastawka mitralna (pierścień)',n:{
+      sch:[_fP(-4.084,1.173,.1315),_fP(-1.550,.8473,.1202),_fP(-2.118,.9921,.1296)],
+      kri:[_fW('ln',[-5.0632,.3932,-.0108,.000105],.1303),_fW('ln',[-2.2976,.73,-.0862,.00407],.1386),_fW('ln',[-3.3248,.9699,-.1069,.00447],.1351)]}},
+    TV:{l:'Zastawka trójdzielna (pierścień)',n:{
+      sch:[_fP(-4.766,1.395,.1394),_fP(-1.735,.9937,.1386),_fP(-2.439,1.188,.1456)],
+      kri:[_fW('ln',[-4.7678,.3596,-.00942,.0000892],.1399),_fW('ln',[-2.1764,.6743,-.0743,.00354],.1447),_fW('ln',[-3.2043,.9325,-.1016,.00437],.1431)]}},
+    LVEDD:{l:'LVEDD (szerokość LV)',n:{
+      sch:[_fP(-4.292,1.298,.1560),_fP(-1.516,.9554,.1403),_fP(-2.087,1.080,.1652)],
+      lee:[_fL(.513,-3.81,.0394,.059),_fL(.214,-.295,.0135,.395),_fL(.178,-1.92,.0125,.248)]},
+      r:{lus:[.04,-.23,.107]},met:{lus:'Pomiar w rozkurczu.'}},
+    RVEDD:{l:'RVEDD (szerokość RV)',n:{
+      sch:[_fP(-4.455,1.363,.1442),_fP(-1.485,.9625,.1435),_fP(-2.145,1.138,.1525)],
+      lee:[_fL(.541,-4.35,.0394,.132),_fL(.225,-.623,.0138,.466),_fL(.188,-2.37,.0147,.198)]}},
+    LVin:{l:'Napływ LV (długość)',n:{
+      sch:[_fP(-3.231,1.193,.1376),_fP(-.6751,.8772,.1216),_fP(-1.262,1.024,.1313)]}},
+    RVin:{l:'Napływ RV (długość)',n:{
+      sch:[_fP(-3.566,1.277,.1658),_fP(-.8249,.9305,.1520),_fP(-1.403,1.064,.1661)]}},
+    LVlen:{l:'Długość LV',n:{kri:[_fW('sqrt',[-.2551,.0898,-.000862],.0847),_fW('sqrt',[.5182,.2223,-.0051],.0915),_fW('sqrt',[.2949,.2176,-.00514],.0936)]}},
+    RVlen:{l:'Długość RV',n:{kri:[_fW('sqrt',[-.2694,.0856,-.00078],.0888),_fW('sqrt',[.4817,.209,-.0037],.095),_fW('sqrt',[.2634,.2067,-.00431],.0995)]}},
+    LVarea:{l:'Pole LV',u:'cm²',n:{
+      sch:[_fP(-7.430,2.432,.2564),_fP(-2.283,1.823,.2145),_fP(-3.335,2.042,.2691)]}},
+    RVarea:{l:'Pole RV',u:'cm²',n:{
+      sch:[_fP(-8.133,2.625,.2957),_fP(-2.488,1.905,.2651),_fP(-3.643,2.165,.3193)]}},
+    LA:{l:'Lewy przedsionek (szerokość)',n:{}},
+    RA:{l:'Prawy przedsionek (szerokość)',n:{}},
+    IVC:{l:'Żyła główna dolna (IVC)',n:{
+      sch:[_fP(-5.140,1.201,.1893),_fP(-2.502,.8365,.1885),_fP(-3.159,1.031,.1892)]}},
+    HC:{l:'Obwód serca (rozkurcz)',n:{
+      lee:[_fL(4.88,-32.9,.341,-1.456),_fL(2.026,.748,.145,.7),_fL(1.69,-15,.118,-.178)]}},
+    HA:{l:'Pole serca',u:'cm²',n:{},r:{lus:[.65,-9.22,1.281]}},
+    CC:{l:'Obwód klatki piersiowej',n:{},r:{lus:[.81,-3.12,1.1]}},
+  };
+  // more: parametry dodatkowe, zwinięte pod trójkątem na dole boksu. Boksy mają stałe kolumny (FET_COLS), żeby rozwinięcie ich nie przestawiało
+  const FET_SECTIONS=[
+    {label:'Aorta i przewód tętniczy',params:['AoV','AscAo','Isthm'],more:['DescAo','DA']},
+    {label:'Tętnica płucna',params:['PV','MPA','RPA','LPA']},
+    {label:'Zastawki przedsionkowo-komorowe',params:['MV','TV']},
+    {label:'Komory',params:['LVEDD','RVEDD'],more:['LVin','RVin','LVlen','RVlen','LVarea','RVarea']},
+    {label:'Przedsionki i IVC',params:['LA','RA'],more:['IVC']},
+    {label:'Serce i klatka piersiowa',params:['HC','HA','CC']},
+  ];
+  const FET_COLS=[[0],[1],[2,3],[4,5]];
+  const FET_AXES=['wiek','FL','BPD'], FET_AXES_L=['wieku ciążowego','FL','BPD'];
+
+  function _fetNum(id){ const el=document.getElementById(id); return el?parseFloat(el.value):NaN; }
+  // null, gdy nie ma tygodnia ciąży: bez niego nie wiadomo, czy płód mieści się w badanej grupie
+  function fetPatient(){
+    const w=_fetNum('fet_w'), d=_fetNum('fet_d')||0, fl=_fetNum('fet_fl'), bpd=_fetNum('fet_bpd');
+    return w>0&&d>=0&&d<7?{w:Math.floor(w),ga:Math.floor(w)+d/7,fl:fl>0?fl:NaN,bpd:bpd>0?bpd:NaN}:null;
+  }
+  // z-score jednej normy; val w mm (pola w cm²). Zwraca {z,lo,hi}, {out:'powód'} albo null, gdy brak wzoru lub biometrii
+  function fetCalc(pid,sid,ax,val,c){
+    const e=FET_PARAMS[pid].n[sid][ax], src=FET_SRC[sid], area=FET_PARAMS[pid].u==='cm²';
+    if(!e) return null;
+    if(e==='err') return {out:'wzór pominięty'};
+    if(c.ga<src.ga[0]||c.ga>=src.ga[1]) return {out:'poza zakresem'};
+    const mm=[null,c.fl,c.bpd][ax], lim=[null,src.fl,src.bpd][ax];
+    if(ax&&!(mm>0)) return null;
+    if(lim&&(mm<lim[0]||mm>lim[1])) return {out:'poza zakresem'};
+    const x=ax?(e.mm?mm:mm/10):(src.full?c.w:c.ga), k=e.mm||area?1:10, m=e.f(x), s=e.s(x);
+    const fwd={ln:Math.log,sqrt:Math.sqrt,lin:v=>v}[e.t], inv={ln:Math.exp,sqrt:v=>Math.pow(Math.max(v,0),2),lin:v=>Math.max(v,0)}[e.t];
+    return {z:val>0?(fwd(val/k)-m)/s:null,lo:inv(m-2*s)*k,hi:inv(m+2*s)*k};
+  }
+  // Norma od–do bez z-score: średnia ± 2 × RMSE. Granice zaokrąglone jak na ekranie, żeby ocena zgadzała się z tym, co widać
+  function fetRange(pid,sid,val,c){
+    const src=FET_SRC[sid], [a,b,s]=FET_PARAMS[pid].r[sid], k=FET_PARAMS[pid].u==='cm²'?1:10;
+    if(c.ga<src.ga[0]||c.ga>=src.ga[1]) return {out:`tylko ${src.ga[0]}–${src.ga[1]-1} tygodni`};
+    const lo=((a*c.ga+b-2*s)*k).toFixed(1), hi=((a*c.ga+b+2*s)*k).toFixed(1);
+    return {lo,hi,ocena:!(val>0)?'':val<+lo?'poniżej normy':val>+hi?'powyżej normy':'w normie'};
+  }
+  let _fetShowEmpty=false;
+  function fetResultsHtml(pid,c){
+    const p=FET_PARAMS[pid], val=_fetNum('fet_'+pid), has=val>0;
+    if(!has&&!_fetShowEmpty) return '';
+    const rng=Object.keys(p.r||{}), zs=Object.keys(p.n);
+    if(!rng.length&&!zs.length) return '<div class="ext-met">bez normy</div>';
+    const name=(src,tip,warn)=>`<div><span class="ext-src">${src.n}</span>${tip?` <button type="button" class="fet-i${warn?' fet-warn':''}" data-tip="${tip}" aria-label="${src.n}: ${tip}">i</button>`:''}</div>`;
+    let html=!zs.length?'':`<div class="fet-row" style="border-top:none;padding-bottom:0;"><div></div>${FET_AXES.map(a=>`<div class="fet-colh">${a}</div>`).join('')}</div>`;
+    zs.forEach(sid=>{
+      const src=FET_SRC[sid], out=c.ga<src.ga[0]||c.ga>=src.ga[1];
+      const warn=src.zal&&!out&&(c.ga<src.zal[0]||c.ga>=src.zal[1])?`Autorzy zalecają normę głównie dla ${src.zal[0]}–${src.zal[1]-1} tygodni.`:'';
+      const tip=[(p.met||{})[sid],warn].filter(Boolean).join(' ');
+      html+=`<div class="fet-row">${name(src,tip,warn)}`;
+      if(out) html+=`<div class="ext-met fet-outrow">tylko ${src.ga[0]}–${src.ga[1]-1} tygodni</div>`;
+      else FET_AXES.forEach((a,ax)=>{
+        const r=fetCalc(pid,sid,ax,val,c);
+        html+='<div class="fet-cell">'+(!r?'<span class="ext-met">—</span>':r.out?`<span class="ext-met">${r.out}</span>`
+          :`<div class="ext-z" style="${r.z===null?'color:#a0aec0':_extZStyle(r.z)}">${r.z===null?'—':_extZ(r.z)}</div><div class="ext-rng">${r.lo.toFixed(1)}–${r.hi.toFixed(1)}</div>`)+'</div>';
+      });
+      html+='</div>';
+    });
+    rng.forEach(sid=>{
+      const r=fetRange(pid,sid,val,c), tip=[(p.met||{})[sid],'Norma od–do według wieku, bez z-score: średnia ± 2 × RMSE z pracy.'].filter(Boolean).join(' ');
+      html+=`<div class="fet-row"${zs.length?'':' style="border-top:none;"'}>${name(FET_SRC[sid],tip)}<div class="fet-outrow">${r.out?`<span class="ext-met">${r.out}</span>`
+        :`<span class="ext-rng">norma ${r.lo}–${r.hi}</span>${r.ocena?` <b class="fet-ocena" style="${_extZStyle(r.ocena==='w normie'?0:3)}">${r.ocena}</b>`:''}`}</div></div>`;
+    });
+    return html;
+  }
+  // Ostrzeżenie o pomyłce w jednostkach lub tygodniu: FL i BPD średnie dla wieku z danych Lussier 2020
+  function fetWarnings(c){
+    const w=[];
+    [['FL',c.fl,-35.713+4.0244*c.ga-.0332*c.ga*c.ga],['BPD',c.bpd,-38.197+5.1146*c.ga-.0437*c.ga*c.ga]].forEach(([n,v,e])=>{
+      if(v>0&&c.ga>=14&&c.ga<42&&(v<.65*e||v>1.35*e)) w.push(`${n} ${v} mm nie pasuje do ${c.w}. tygodnia (zwykle około ${e.toFixed(0)} mm). Sprawdź, czy wymiar jest w milimetrach.`);
+    });
+    return w;
+  }
+  // Hasło do karty: tylko zasłona, nie zabezpieczenie (kod strony jest jawny). Pamiętane do zamknięcia karty przeglądarki
+  const FET_HASH='ec36a0e9185ddb5356a2bd12fd89601a893ae5acb366ff06df2366e0dc14c5bc';
+  let _fetOpen=false;
+  try{ _fetOpen=sessionStorage.getItem('fet_open')===FET_HASH; }catch(e){}
+  function fetUnlocked(){ return _fetOpen; }
+  async function fetUnlock(){
+    const inp=document.getElementById('fet_pass'), msg=document.getElementById('fet_pass_msg');
+    if(!window.crypto||!crypto.subtle){ msg.textContent='Ta przeglądarka nie może sprawdzić hasła. Otwórz stronę przez https.'; return; }
+    const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pedcard-plod:'+inp.value.trim().toLowerCase()));
+    if([...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('')!==FET_HASH){ msg.textContent='Nieprawidłowe hasło.'; inp.select(); return; }
+    _fetOpen=true;
+    try{ sessionStorage.setItem('fet_open',FET_HASH); }catch(e){}
+    recalcFetal();
+    document.getElementById('fet_w').focus();
+  }
+  function fetLockHtml(){
+    return `<form class="fet-in" style="max-width:420px;margin:2rem auto;" onsubmit="event.preventDefault();fetUnlock();">
+        <div><label class="fet-l" for="fet_pass">Karta Płód: podaj hasło</label><input type="password" id="fet_pass" autocomplete="off" autocapitalize="none" style="width:180px;padding:0.35rem 0.4rem;border:1.5px solid #feb2b2;border-radius:6px;font-size:1rem;"/></div>
+        <button type="submit">Otwórz</button>
+        <div id="fet_pass_msg" role="alert" style="flex-basis:100%;color:#c5001a;font-weight:700;font-size:0.8rem;"></div>
+      </form>`;
+  }
+  function recalcFetal(){
+    const main=document.getElementById('fetal_main'); if(!main) return;
+    if(!fetUnlocked()){ if(!document.getElementById('fet_pass')) main.innerHTML=fetLockHtml(); return; }
+    if(!document.getElementById('fet_w')) main.innerHTML=fetShellHtml();
+    const c=fetPatient(), msg=document.getElementById('fet_msg');
+    const lines=c?fetWarnings(c):['Wpisz tydzień ciąży (i dni od 0 do 6), żeby zobaczyć z-score.'];
+    msg.textContent=lines.join(' '); msg.style.display=lines.length?'':'none';
+    Object.keys(FET_PARAMS).forEach(pid=>{ document.getElementById('fet_res_'+pid).innerHTML=c?fetResultsHtml(pid,c):''; });
+    // Wpisane wymiary mają być widoczne w nagłówku także po zwinięciu
+    FET_SECTIONS.forEach((s,i)=>{ if(!s.more) return;
+      const n=s.more.filter(pid=>_fetNum('fet_'+pid)>0).length;
+      document.getElementById('fet_more_n_'+i).textContent=n?` · wpisane: ${n}`:''; });
+    if(!_fetOpisMan) document.getElementById('fet_opis').textContent=fetOpis(c);
+  }
+  // Dymek przy „i”: po najechaniu myszką, dotknięciu albo przejściu klawiaturą
+  function fetTip(btn){
+    let t=document.getElementById('fet_tip');
+    if(!btn){ if(t) t.remove(); return; }
+    if(!t){ t=document.createElement('div'); t.id='fet_tip'; t.setAttribute('role','tooltip'); document.body.appendChild(t); }
+    t.textContent=btn.dataset.tip;
+    const b=btn.getBoundingClientRect(), below=b.bottom+6+t.offsetHeight<=window.innerHeight;
+    t.style.left=Math.max(8,Math.min(b.left-8,window.innerWidth-t.offsetWidth-8))+'px';
+    t.style.top=(below?b.bottom+6:b.top-6-t.offsetHeight)+'px';
+  }
+  // pointerover tylko dla myszy: po dotknięciu przeglądarka dosyła sztuczny ruch, który od razu chował dymek
+  ['pointerover','focusin','click'].forEach(ev=>document.addEventListener(ev,e=>{
+    if(ev!=='pointerover'||e.pointerType==='mouse') fetTip(e.target.closest&&e.target.closest('.fet-i'));
+  }));
+  window.addEventListener('scroll',()=>fetTip(null),true);
+  function toggleFetMore(i){
+    const box=document.getElementById('fet_more_'+i), open=box.style.display==='none';
+    box.style.display=open?'':'none';
+    const btn=document.getElementById('fet_more_btn_'+i);
+    btn.setAttribute('aria-expanded',open); btn.querySelector('.fet-more-icon').textContent=open?'▼':'▶';
+  }
+  function resetFetal(){ document.querySelectorAll('#fetal_main input[type=number]').forEach(el=>{ el.value=''; }); fetOpisManual(false); recalcFetal(); }
+
+  // Opis: jeden z-score na wymiar, z wybranej pracy i osi; gdy ta praca nie ma normy, z następnej. Zapis jak w Konsultacji: (1.05z)¹, źródła na końcu; „wg FL” lub „wg BPD” przy z-score innym niż według wieku
+  // Skróty w opisie: jak w opisie Konsultacji. Bez wpisu skrótem jest klucz z FET_PARAMS. HtC, nie HC, bo HC u płodu to obwód głowy
+  const FET_SKR={AoV:'AV',AscAo:'AoAsc',PV:'PVAnn',LVin:'LV inflow',RVin:'RV inflow',LVlen:'LV length',RVlen:'RV length',LVarea:'LV area',RVarea:'RV area',HC:'HtC'};
+  let _fetOpisMan=false;
+  function fetOpisManual(on){ _fetOpisMan=on; const m=document.getElementById('fet_opis_man'); if(m) m.style.display=on?'':'none'; }
+  function fetOpisAuto(){ fetOpisManual(false); recalcFetal(); }
+  function fetWiek(c){ return `Wiek ciążowy ${c.w} tyg. ${Math.round((c.ga-c.w)*7)} dni${c.fl>0?`, FL ${c.fl} mm`:''}${c.bpd>0?`, BPD ${c.bpd} mm`:''}`; }
+  function fetOpis(c){
+    if(!c) return '';
+    const src=document.getElementById('fet_opis_src').value, ax=+document.getElementById('fet_opis_ax').value, all=src==='all', refs=[], L=[];
+    const ref=sid=>{ if(!refs.includes(sid)) refs.push(sid); return '¹²³⁴'[refs.indexOf(sid)]; };
+    Object.keys(FET_PARAMS).forEach(pid=>{
+      const p=FET_PARAMS[pid], val=_fetNum('fet_'+pid); if(!(val>0)) return;
+      const order=all?Object.keys(p.n):[src,...Object.keys(p.n).filter(s=>s!==src)].filter(s=>p.n[s]);
+      const hits=a=>order.map(sid=>({sid,r:fetCalc(pid,sid,a,val,c)})).filter(h=>h.r&&!h.r.out);
+      let os=ax, h=hits(ax);
+      if(!h.length&&ax){ os=0; h=hits(0); }
+      const parts=(all?h:h.slice(0,1)).map(x=>`(${_extZ(x.r.z)}z${os?' wg '+FET_AXES[os]:''})${ref(x.sid)}`);
+      if(all||!h.length) Object.keys(p.r||{}).forEach(sid=>{ const r=fetRange(pid,sid,val,c); if(!r.out) parts.push(`(${r.ocena}, ${r.lo}–${r.hi})${ref(sid)}`); });
+      L.push([FET_SKR[pid]||pid,val,p.u||'mm',...parts].join(' '));
+    });
+    if(!L.length) return '';
+    const zr=refs.length?['','Źródła: '+refs.map((s,i)=>`${i+1}) ${FET_SRC[s].n}, ${FET_SRC[s].ref}`).join('; ')+'.']:[];
+    return [fetWiek(c),...L,...zr].join('\n');
+  }
+
+  function fetReport(){
+    const c=fetPatient(); if(!c) return '';
+    const L=[fetWiek(c)];
+    Object.keys(FET_PARAMS).forEach(pid=>{
+      const p=FET_PARAMS[pid], val=_fetNum('fet_'+pid); if(!(val>0)) return;
+      const parts=Object.keys(p.n).map(sid=>{
+        const z=FET_AXES.map((a,ax)=>{ const r=fetCalc(pid,sid,ax,val,c); return r&&!r.out?`${a} ${_extZ(r.z)}`:''; }).filter(Boolean);
+        return z.length?`${FET_SRC[sid].n}: ${z.join(', ')}`:'';
+      }).filter(Boolean);
+      const rng=Object.keys(p.r||{}).map(sid=>{ const r=fetRange(pid,sid,val,c); return r.out?'':`${FET_SRC[sid].n}: norma ${r.lo}–${r.hi}, ${r.ocena}`; }).filter(Boolean);
+      const all=[parts.length?'z-score '+parts.join('; '):'',...rng].filter(Boolean);
+      L.push(`${p.l} ${val} ${p.u||'mm'}${all.length?': '+all.join('; '):Object.keys(p.n).length||p.r?': brak normy dla tych danych':''}`);
+    });
+    return L.join('\n');
+  }
+  function fetCopy(btn,txt){
+    const l=btn.dataset.l||(btn.dataset.l=btn.textContent), done=t=>{ btn.textContent=t; setTimeout(()=>{ btn.textContent=l; },1500); };
+    if(!txt) return done('Brak danych');
+    if(!navigator.clipboard) return done('Nie skopiowano');
+    navigator.clipboard.writeText(txt).then(()=>done('Skopiowano'),()=>done('Nie skopiowano'));
+  }
+
+  function fetShellHtml(){
+    const inp=(id,l,u,max,step)=>`<div><label class="fet-l" for="${id}">${l}</label><input type="number" id="${id}" min="0" max="${max}" step="${step}" placeholder="—" oninput="recalcFetal()"/> <span class="fet-u">${u}</span></div>`;
+    const param=pid=>{ const p=FET_PARAMS[pid];
+      return `<div class="ext-param"><div class="ext-head"><label class="ext-label" for="fet_${pid}">${p.l}</label>
+        <span><input type="number" id="fet_${pid}" step="0.1" min="0" placeholder="—" oninput="recalcFetal()"/> <span class="ext-unit">${p.u||'mm'}</span></span>
+      </div><div id="fet_res_${pid}"></div></div>`; };
+    return `<div class="fet-in">
+        ${inp('fet_w','Tydzień ciąży','tyg.',42,1)}${inp('fet_d','Dni','dni',6,1)}${inp('fet_fl','FL (kość udowa)','mm',90,0.1)}${inp('fet_bpd','BPD','mm',110,0.1)}
+        <label style="cursor:pointer;font-size:0.78rem;color:#4a5568;"><input type="checkbox" ${_fetShowEmpty?'checked':''} onchange="_fetShowEmpty=this.checked;recalcFetal()"/> Pokaż normy także przy pustych polach</label>
+        <button type="button" onclick="fetCopy(this,fetReport())">Kopiuj wyniki</button><button type="button" onclick="resetFetal()">Wyczyść</button>
+      </div>
+      <div id="fet_msg" role="status" style="color:#975a16;font-weight:700;font-size:0.8rem;margin-bottom:0.7rem;"></div>
+      <div class="fet-boxes">${FET_COLS.map(col=>`<div>${col.map(i=>{ const s=FET_SECTIONS[i]; return `<div class="ext-box"><div class="ext-box-h">${s.label}</div>${s.params.map(param).join('')}${s.more?`
+        <button type="button" class="fet-more" id="fet_more_btn_${i}" aria-expanded="false" aria-controls="fet_more_${i}" onclick="toggleFetMore(${i})"><span>Dodatkowe parametry (${s.more.length})<span id="fet_more_n_${i}"></span></span><span class="fet-more-icon">▶</span></button>
+        <div id="fet_more_${i}" style="display:none;">${s.more.map(param).join('')}</div>`:''}</div>`; }).join('')}</div>`).join('')}</div>
+      <div class="calc-card" style="margin:0 0 1rem;">
+        <h2>Opis Echo</h2>
+        <div class="fet-opis-opt">
+          <label>Z-score z pracy: <select id="fet_opis_src" onchange="fetOpisAuto()">${Object.keys(FET_SRC).filter(sid=>sid!=='lus').map(sid=>`<option value="${sid}">${FET_SRC[sid].n}</option>`).join('')}<option value="all">wszystkie prace</option></select></label>
+          <label>względem: <select id="fet_opis_ax" onchange="fetOpisAuto()">${FET_AXES_L.map((a,i)=>`<option value="${i}">${a}</option>`).join('')}</select></label>
+          <span id="fet_opis_man" style="display:none;">Opis zmieniony ręcznie, nie wypełnia się sam. <button type="button" onclick="fetOpisAuto()">Wypełnij od nowa</button></span>
+        </div>
+        <div id="fet_opis" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis Echo" data-pusty="Wpisz tydzień ciąży i wymiary, a opis wypełni się sam." oninput="fetOpisManual(true)"></div>
+        <button type="button" class="fet-copy" onclick="fetCopy(this,document.getElementById('fet_opis').innerText.trim())">Kopiuj opis</button>
+      </div>
+      <details class="ext-about"><summary>Oznaczenia i źródła</summary>
+        <p>Kolumny pokazują z-score względem wieku ciążowego, FL i BPD. Pod każdym wynikiem jest zakres od −2 do +2 z, w mm (pola w cm²). Lussier 2020 ma tylko normę od–do według wieku, bez z-score. Lewy i prawy przedsionek nie mają normy. Poza zakresem tygodni badanej grupy z-score się nie liczy. Pod „i” jest sposób pomiaru i uwagi do normy; pomarańczowe „i” oznacza ostrzeżenie.</p>
+        <div class="ext-scroll"><table><tr><th>Praca</th><th>Badana grupa</th><th>Skąd wzory</th></tr>${Object.values(FET_SRC).map(s=>`<tr><td><b>${s.n}</b><br/>${s.ref}<br/><a href="https://doi.org/${s.doi}" target="_blank" rel="noopener noreferrer">${s.doi}</a></td><td>${s.kto}</td><td>${s.skad}</td></tr>`).join('')}</table></div>
       </details>`;
   }
 
