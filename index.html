@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.6</title>
+  <title>PedCard Imperial v7.22</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -523,6 +523,14 @@
   </div>
   </div>
   <div class="bsa-result" id="bsa_display">BSA: — m²</div>
+  <div id="echo_import_box" style="margin-left:auto;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:0.2rem;">
+    <div style="display:flex;gap:0.35rem;">
+      <button type="button" onclick="echoOpenFolder(false)" title="Lista raportów echo z folderu" style="padding:0.25rem 0.6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">📂 Folder raportów</button>
+      <button type="button" onclick="document.getElementById('echo_import_file').click()" title="Wczytaj pojedynczy plik CSV" style="padding:0.25rem 0.6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">📄 Wczytaj CSV</button>
+    </div>
+    <span id="echo_import_banner" style="font-size:0.68rem;color:#742a2a;font-weight:700;text-align:right;white-space:nowrap;"></span>
+    <input type="file" id="echo_import_file" accept=".csv,text/csv" style="display:none" onchange="echoImportFile(this)"/>
+  </div>
 </div>
 
 <div class="container">
@@ -537,6 +545,7 @@
 
         <h2>Wymiary M-mode</h2>
         <div class="reference">Kampmann et al. 2000</div>
+        <div id="mmode_info" style="display:none;font-size:0.68rem;color:#718096;margin:0.2rem 0 0.5rem;font-style:italic;line-height:1.4;"></div>
         <div class="tbl-header mm-cols"><span>Symbol</span><span>Pomiar</span><span>Z-score</span></div>
         <div class="tbl-row mm-cols">
           <div class="var-name">RVDD</div>
@@ -647,6 +656,8 @@
             <span class="result-cell" id="fk_ef_result">—</span>
             <span style="font-size:0.65rem;color:#a0aec0;">norma ≥55%</span>
           </div>
+          <div style="display:flex;align-items:center;gap:0.4rem;margin-top:0.25rem;"><span class="var-name" style="min-width:36px;">LVMI</span><span class="result-cell" id="fk_lvmi_result">—</span><span id="fk_lvmi_note" style="font-size:0.65rem;color:#a0aec0;">norma zależna od wieku</span></div>
+          <div id="fk_lvm_info" style="font-size:0.62rem;color:#a0aec0;margin-top:0.15rem;font-style:italic;">LVM wg Devereux; LVMI = LVM/wzrost<sup>2,7</sup></div>
           <div style="font-size:0.62rem;color:#a0aec0;margin-top:0.3rem;font-style:italic;">Teichholtz z LVEDD/LVESD</div>
         </div>
 
@@ -1199,7 +1210,7 @@
         <!-- BOX LEWY: AORTA -->
         <div class="calc-card" style="flex:1 1 340px;min-width:300px;">
           <h2>Aorta (3D-MR angiografia)</h2>
-          <div style="font-size:0.65rem;color:#a0aec0;font-style:italic;margin-bottom:0.8rem;">Kawel et al. 2012</div>
+          <div style="font-size:0.65rem;color:#a0aec0;font-style:italic;margin-bottom:0.8rem;">Kaiser et al. 2008</div>
           <div id="cmrao_grid" style="display:grid;grid-template-columns:1fr 72px 72px 60px;gap:0.35rem 0.5rem;align-items:center;font-size:0.75rem;">
             <div style="font-weight:700;color:#742a2a;font-size:0.65rem;text-transform:uppercase;">Segment</div>
             <div style="font-weight:700;color:#742a2a;font-size:0.65rem;text-transform:uppercase;text-align:center;">mm</div>
@@ -1212,7 +1223,7 @@
         <!-- BOX PRAWY: PŁUCNA -->
         <div class="calc-card" style="flex:1 1 340px;min-width:300px;">
           <h2>Tętnice płucne (MR-angiografia)</h2>
-          <div style="font-size:0.65rem;color:#a0aec0;font-style:italic;margin-bottom:0.8rem;">Kaiser et al. 2008</div>
+          <div style="font-size:0.65rem;color:#a0aec0;font-style:italic;margin-bottom:0.8rem;">Knobel et al. 2011</div>
           <div style="display:grid;grid-template-columns:1fr 72px 72px 60px;gap:0.35rem 0.5rem;align-items:center;font-size:0.75rem;">
             <div style="font-weight:700;color:#742a2a;font-size:0.65rem;text-transform:uppercase;">Segment</div>
             <div style="font-weight:700;color:#742a2a;font-size:0.65rem;text-transform:uppercase;text-align:center;">mm</div>
@@ -1358,6 +1369,7 @@
         <div style="border-top:3px solid #fed7d7;margin:0.3rem 0 0.5rem;"></div>
         <h2>Wymiary M-mode</h2>
         <div class="reference">Kampmann et al. 2000</div>
+        <div id="k_mmode_info" style="display:none;font-size:0.68rem;color:#718096;margin:0.2rem 0 0.5rem;font-style:italic;line-height:1.4;"></div>
         <div class="tbl-header mm-cols"><span>Symbol</span><span>Pomiar</span><span>Z-score</span></div>
         <div class="tbl-row mm-cols"><div class="var-name">RVDD</div><div class="input-wrap"><input type="number" id="k_RVDD" step="0.1" min="0" placeholder="—" oninput="recalcKons()"/><span class="unit">mm</span></div><div style="display:flex;flex-direction:column;justify-content:center;min-width:0;"><div class="result-cell" id="k_RVDD_z">—</div><div class="zbar-wrap" id="k_RVDD_bar" style="padding:0;"><div style="position:relative;padding-top:18px;"><div class="zbar-track"><div class="zbar-fill" id="k_RVDD_bar_fill"></div><div class="zbar-dot" id="k_RVDD_bar_dot"></div><div class="zbar-val" id="k_RVDD_bar_val"></div></div><div class="zbar-labels"><span id="k_RVDD_bar_m2">—</span><span id="k_RVDD_bar_0">—</span><span id="k_RVDD_bar_p2">—</span></div></div></div></div></div>
         <div class="tbl-row mm-cols"><div class="var-name">IVSd</div><div class="input-wrap"><input type="number" id="k_IVSd" step="0.1" min="0" placeholder="—" oninput="recalcKons()"/><span class="unit">mm</span></div><div style="display:flex;flex-direction:column;justify-content:center;min-width:0;"><div class="result-cell" id="k_IVSd_z">—</div><div class="zbar-wrap" id="k_IVSd_bar" style="padding:0;"><div style="position:relative;padding-top:18px;"><div class="zbar-track"><div class="zbar-fill" id="k_IVSd_bar_fill"></div><div class="zbar-dot" id="k_IVSd_bar_dot"></div><div class="zbar-val" id="k_IVSd_bar_val"></div></div><div class="zbar-labels"><span id="k_IVSd_bar_m2">—</span><span id="k_IVSd_bar_0">—</span><span id="k_IVSd_bar_p2">—</span></div></div></div></div></div>
@@ -1379,6 +1391,8 @@
           <div style="font-size:0.65rem;font-weight:800;color:#e00020;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">Funkcja skurczowa LV</div>
           <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;"><span class="var-name" style="min-width:36px;">FS</span><span class="result-cell" id="k_fk_fs_result">—</span><span style="font-size:0.65rem;color:#a0aec0;">norma 28–44%</span></div>
           <div style="display:flex;align-items:center;gap:0.4rem;"><span class="var-name" style="min-width:36px;">EF</span><span class="result-cell" id="k_fk_ef_result">—</span><span style="font-size:0.65rem;color:#a0aec0;">norma ≥55%</span></div>
+          <div style="display:flex;align-items:center;gap:0.4rem;margin-top:0.25rem;"><span class="var-name" style="min-width:36px;">LVMI</span><span class="result-cell" id="k_fk_lvmi_result">—</span><span id="k_fk_lvmi_note" style="font-size:0.65rem;color:#a0aec0;">norma zależna od wieku</span></div>
+          <div id="k_fk_lvm_info" style="font-size:0.62rem;color:#a0aec0;margin-top:0.15rem;font-style:italic;">LVM wg Devereux; LVMI = LVM/wzrost<sup>2,7</sup></div>
           <div style="font-size:0.62rem;color:#a0aec0;margin-top:0.3rem;font-style:italic;">Teichholtz z LVEDD/LVESD</div>
         </div>
 
@@ -1636,6 +1650,15 @@
         </p>
 
         <p>
+          Khoury PR, Mitsnefes M, Daniels SR, Kimball TR.
+          Age-Specific Reference Intervals for Indexed Left Ventricular Mass in Children.
+          J Am Soc Echocardiogr. 2009;22(6):709–714.<br/>
+          <a href="https://doi.org/10.1016/j.echo.2009.03.003" target="_blank" rel="noopener noreferrer">
+            https://doi.org/10.1016/j.echo.2009.03.003
+          </a>
+        </p>
+
+        <p>
           Schwartz PJ, Crotti L.
           QTc behavior during exercise and genetic testing for the long-QT syndrome.
           Circulation. 2011;124(20):2181–2184.<br/>
@@ -1864,28 +1887,45 @@
     const tbl = kampmannTable1[id];
     if (!tbl) return null;
     const getSD = r => (r[3] - r[2]) / 2;
-    if (bwKg <= tbl[0][0]) return { mean: tbl[0][2], sd: getSD(tbl[0]) };
-    if (bwKg >= tbl[tbl.length-1][0]) { const r = tbl[tbl.length-1]; return { mean: r[2], sd: getSD(r) }; }
+    const fromRow = r => ({ mean: r[2], sd: getSD(r), plus2tab: r[3], minus2tab: r[1] });
+    if (bwKg <= tbl[0][0]) return fromRow(tbl[0]);
+    if (bwKg >= tbl[tbl.length-1][0]) return fromRow(tbl[tbl.length-1]);
     for (let i = 0; i < tbl.length - 1; i++) {
-      const [b0,,m0,p0] = tbl[i];
-      const [b1,,m1,p1] = tbl[i+1];
+      const [b0,l0,m0,p0] = tbl[i];
+      const [b1,l1,m1,p1] = tbl[i+1];
       if (bwKg >= b0 && bwKg <= b1) {
         const t = (bwKg - b0) / (b1 - b0);
         return {
           mean: m0 + t*(m1-m0),
-          sd: (p0-m0)/2 + t*((p1-m1)/2 - (p0-m0)/2)
+          sd: (p0-m0)/2 + t*((p1-m1)/2 - (p0-m0)/2),
+          plus2tab: p0 + t*(p1-p0),
+          minus2tab: l0 + t*(l1-l0)
         };
       }
     }
     return null;
   }
 
-  // Główna funkcja wyboru tabeli: noworodki (wiek ≤28 dni i waga 2–4 kg) → Tab.1 (BW), reszta → Tab.2 (BSA)
-  function kampmannLookupAuto(id, bsa, weightKg, ageYears) {
-    const isNeonate = (!isNaN(ageYears) && ageYears >= 0 && ageYears <= (28/365.25))
-                   && (!isNaN(weightKg) && weightKg >= 2.0 && weightKg <= 4.0);
-    if (isNeonate) return { data: kampmannLookupBW(id, weightKg), source: 'tab1' };
+  // Główna funkcja wyboru tabeli: masa 2–4 kg → Tab.1 (BW) w każdym wieku, większa → Tab.2 (BSA),
+  // poniżej 2 kg brak norm (data: null, więc bez z-score)
+  function kampmannLookupAuto(id, bsa, weightKg) {
+    if (weightKg < 2) return { data: null, source: null };
+    if (weightKg <= 4) return { data: kampmannLookupBW(id, weightKg), source: 'tab1' };
     return { data: kampmannLookup(id, bsa), source: 'tab2' };
+  }
+
+  // Tab.1 opisuje noworodki: po 28. dniu życia wynik dostaje dopisek „norma noworodkowa”
+  function kampmannNeonatalNote(weightKg, ageYears) {
+    return weightKg >= 2 && weightKg <= 4 && Math.floor(ageYears * 365.25) > 28;
+  }
+
+  // Informacja pod nagłówkiem „Wymiary M-mode” (p: '' dla Echo, 'k_' dla Konsultacji)
+  function updateKampmannInfo(p, weightKg, ageYears) {
+    const el = document.getElementById(p + 'mmode_info');
+    if (!el) return;
+    el.textContent = weightKg < 2 ? 'Poniżej 2 kg brak norm: pomiary trafiają do opisu bez z-score'
+      : kampmannNeonatalNote(weightKg, ageYears) ? 'Norma noworodkowa (według masy 2–4 kg)' : '';
+    el.style.display = el.textContent ? '' : 'none';
   }
   // Format: [BSA, mean, sd] dla każdej zmiennej
   // Tabela 2 Kampmann 2000 — przepisana z oryginalnego PDF
@@ -1944,7 +1984,7 @@
 
   // Równania regresji Kampmann Tab.3 — dają dokładną mean (50. centyl) dla dowolnego BSA
   const kampmannRegrMean = {
-    RVAWd: bsa => 1.636  * Math.pow(bsa, 0.1015),
+    RVAWd: bsa => 2.8857 * Math.pow(bsa, 0.1015),
     RVDD:  bsa => 7.4461 * Math.exp(0.4587 * bsa),
     IVSd:  bsa => 5.8055 * Math.pow(bsa, 0.3688),
     IVSs:  bsa => 7.9158 * Math.pow(bsa, 0.3603),
@@ -1954,20 +1994,22 @@
     LVPWs: bsa => 9.9845 * Math.pow(bsa, 0.4238),
   };
 
-  // mean z równań regresji (Tab.3), granice ±2SD interpolowane wprost z tabeli
+  // Granice ±2SD i mean interpolowane wprost z tabeli: regresja (Tab.3) odbiega od niej miejscami
+  // o ponad 0,5 SD (IVSd o ponad 1 SD). Pozostałe parametry nadal biorą mean z regresji.
+  const kampmannMeanFromTable = { RVAWd: true, RVDD: true, IVSd: true, LVEDD: true, LVESD: true, LVPWd: true };
   function kampmannLookup(id, bsa) {
     const tbl = kampmannTable2[id];
     if (!tbl) return null;
     const meanFn = kampmannRegrMean[id];
     if (!meanFn) return null;
-    const mean = meanFn(bsa);
+    let mean = meanFn(bsa);
 
-    let plus2, minus2;
+    let plus2, minus2, meanTab;
     if (bsa <= tbl[0][0]) {
-      minus2 = tbl[0][1]; plus2 = tbl[0][3];
+      minus2 = tbl[0][1]; meanTab = tbl[0][2]; plus2 = tbl[0][3];
     } else if (bsa >= tbl[tbl.length-1][0]) {
       const r = tbl[tbl.length-1];
-      minus2 = r[1]; plus2 = r[3];
+      minus2 = r[1]; meanTab = r[2]; plus2 = r[3];
     } else {
       for (let i = 0; i < tbl.length - 1; i++) {
         const [b0, l0, m0, p0] = tbl[i];
@@ -1975,13 +2017,15 @@
         if (bsa >= b0 && bsa <= b1) {
           const t = (bsa - b0) / (b1 - b0);
           minus2 = l0 + t * (l1 - l0);
+          meanTab = m0 + t * (m1 - m0);
           plus2  = p0 + t * (p1 - p0);
           break;
         }
       }
     }
     if (plus2 === undefined) return null;
-    // SD z rozpiętości tabeli; z-score liczymy od mean regresji
+    if (kampmannMeanFromTable[id]) mean = meanTab;
+    // SD z rozpiętości tabeli
     const sd = (plus2 - minus2) / 4;
     return { mean, sd, plus2tab: plus2, minus2tab: minus2 };
   }
@@ -2042,6 +2086,12 @@
     return z;
   }
 
+  // Dallaire 2011 i Cantinotti 2014 (pola przedsionków) opierają normy na BSA wg Haycocka
+  function bsaHaycockOf(weightKg, heightCm){
+    return 0.024265 * Math.pow(weightKg, 0.5378) * Math.pow(heightCm, 0.3964);
+  }
+
+  // bsa: wg Haycocka
   function dallaireZ(seg, mm, bsa){
     if(!bsa || !dallaireCoeff[seg] || isNaN(mm) || mm<=0) return null;
     const c = dallaireCoeff[seg];
@@ -2142,6 +2192,12 @@
     }
     // ────────────────────────────────────────────────────────────────────
 
+    // „12.3 mm (1.05z)¹”, a gdy z-score nie da się policzyć (brak masy, wzrostu, wieku lub norm), sama wartość
+    function measureText(value, unit, zTxt, refKey) {
+      return '<i>' + value.toFixed(1) + ' ' + unit + (zTxt ? ' (' + zTxt + ')' + refNum(refKey) : '') + '</i>';
+    }
+    const zText = z => isNaN(z) ? '' : z.toFixed(2) + 'z';
+
     // nagłówek z danymi pacjenta
     const h = parseFloat(document.getElementById('height').value);
     const w = parseFloat(document.getElementById('weight').value);
@@ -2180,16 +2236,26 @@
         const raaZ = raaZEl ? raaZEl.textContent : '—';
         htmlLines.push('RA i LA niepowiększone.');
         const parts = [];
-        if (!isNaN(laa) && laa > 0 && laaZ !== '—')
-          parts.push('<b>LA area</b> <i>' + laa.toFixed(1) + ' cm² (' + laaZ + ')' + refNum('cantinotti') + '</i>');
-        if (!isNaN(raa) && raa > 0 && raaZ !== '—')
-          parts.push('<b>RA area</b> <i>' + raa.toFixed(1) + ' cm² (' + raaZ + ')' + refNum('cantinotti') + '</i>');
+        if (laa > 0)
+          parts.push('<b>LA area</b> ' + measureText(laa, 'cm²', laaZ === '—' ? '' : laaZ, 'cantinotti'));
+        if (raa > 0)
+          parts.push('<b>RA area</b> ' + measureText(raa, 'cm²', raaZ === '—' ? '' : raaZ, 'cantinotti'));
         if (parts.length) htmlLines.push(parts.join('; ') + ';');
       } else if (item.type === 'text_variant') {
-        const txt = VARIANTS[item.key] ? item['text_' + item.key] : item.text_default;
+        let txt = VARIANTS[item.key] ? item['text_' + item.key] : item.text_default;
+        if (item.key === 'struna' && typeof ECHO_IMPORT_FUNC !== 'undefined' && ECHO_IMPORT_FUNC) {
+          const f = ECHO_IMPORT_FUNC, fp = [];
+          if (f.a4c != null) fp.push('A4C ' + f.a4c.toFixed(0) + '%');
+          if (f.a2c != null) fp.push('A2C ' + f.a2c.toFixed(0) + '%');
+          if (f.bp  != null) fp.push('BP '  + f.bp.toFixed(0)  + '%');
+          let fl = '';
+          if (fp.length) fl += 'Funkcja skurczowa LV: Simpson ' + fp.join(' ') + '.';
+          if (f.fac != null) fl += (fl ? ' ' : '') + 'Funkcja skurczowa RV FAC ' + f.fac.toFixed(0) + '%.';
+          if (fl) txt = txt.replace(/Funkcja skurczowa komór prawidłowa\./, fl);
+        }
         if (txt !== '') htmlLines.push(txt);
       } else if (item.type === 'aorta_line') {
-        // AV, SoV, STJ, AoAsc (Gautier ³) + TArch, Isthm (Pettersen ⁴) — tylko jeśli wpisane
+        // AV, SoV, STJ, AoAsc (Gautier ³) + TArch, Isthm, DistAo (Pettersen ⁴) — tylko jeśli wpisane
         const gautierAortaIds = [
           {id:'AoAnn',  label:'AV'},
           {id:'Sinus',  label:'SoV'},
@@ -2199,22 +2265,23 @@
         const pettersenAortaIds = [
           {id:'TArch',  label:'TArch'},
           {id:'Isthm',  label:'Isthm'},
+          {id:'DistAo', label:'DistAo'},
         ];
         const aortaParts = [];
         gautierAortaIds.forEach(a => {
           const mm = parseFloat(document.getElementById(a.id).value);
           const zTxt = document.getElementById(a.id + '_z').textContent;
           const z = parseFloat(zTxt.replace(',', '.'));
-          if (!isNaN(mm) && !isNaN(z)) {
-            aortaParts.push('<b>' + a.label + '</b> <i>' + mm.toFixed(1) + ' mm (' + z.toFixed(2) + 'z)' + refNum('gautier') + '</i>');
+          if (mm > 0) {
+            aortaParts.push('<b>' + a.label + '</b> ' + measureText(mm, 'mm', zText(z), 'gautier'));
           }
         });
         pettersenAortaIds.forEach(a => {
           const mm = parseFloat(document.getElementById(a.id).value);
           const zTxt = document.getElementById(a.id + '_z').textContent;
           const z = parseFloat(zTxt.replace(',', '.'));
-          if (!isNaN(mm) && !isNaN(z)) {
-            aortaParts.push('<b>' + a.label + '</b> <i>' + mm.toFixed(1) + ' mm (' + z.toFixed(2) + 'z)' + refNum('pettersen') + '</i>');
+          if (mm > 0) {
+            aortaParts.push('<b>' + a.label + '</b> ' + measureText(mm, 'mm', zText(z), 'pettersen'));
           }
         });
         if (aortaParts.length) htmlLines.push(aortaParts.join('; ') + ';');
@@ -2230,14 +2297,15 @@
           const mm = parseFloat(document.getElementById(s.input).value);
           const zTxt = document.getElementById('CA_' + s.id + '_z').textContent;
           const z = parseFloat(zTxt.replace(',', '.'));
-          if (!isNaN(mm) && !isNaN(z)) {
-            _caParts.push('<b>' + s.id + '</b> <i>' + mm.toFixed(1) + ' mm (' + z.toFixed(2) + 'z)' + refNum('dallaire') + '</i>');
+          if (mm > 0) {
+            _caParts.push('<b>' + s.id + '</b> ' + measureText(mm, 'mm', zText(z), 'dallaire'));
           }
         });
         if (_caParts.length) htmlLines.push(_caParts.join('; ') + ';');
       } else if (item.type === 'pa_line') {
-        // MPA, RPA, LPA z boxa Tętnica płucna (Pettersen) — tylko jeśli wpisane
+        // PVAnn, MPA, RPA, LPA z boxa Tętnica płucna (Pettersen) — tylko jeśli wpisane
         const paIds = [
+          {id:'PVAnn', label:'PVAnn'},
           {id:'MPA', label:'MPA'},
           {id:'RPA', label:'RPA'},
           {id:'LPA', label:'LPA'},
@@ -2247,8 +2315,8 @@
           const mm = parseFloat(document.getElementById(a.id).value);
           const zTxt = document.getElementById(a.id + '_z').textContent;
           const z = parseFloat(zTxt.replace(',', '.'));
-          if (!isNaN(mm) && !isNaN(z)) {
-            paParts.push('<b>' + a.label + '</b> <i>' + mm.toFixed(1) + ' mm (' + z.toFixed(2) + 'z)' + refNum('pettersen') + '</i>');
+          if (mm > 0) {
+            paParts.push('<b>' + a.label + '</b> ' + measureText(mm, 'mm', zText(z), 'pettersen'));
           }
         });
         if (paParts.length) htmlLines.push(paParts.join('; ') + ';');
@@ -2267,9 +2335,9 @@
             }
           }
         }
-        if (!isNaN(mm) && !isNaN(z)) {
+        if (mm > 0) {
           const boldBefore = item.before.replace(abbr, '<b>' + abbr + '</b>');
-          const measure = '<i>' + mm.toFixed(1) + ' mm (' + z.toFixed(2) + 'z)' + refNum('cantinotti') + '</i>';
+          const measure = measureText(mm, 'mm', zText(z), 'cantinotti');
           let line = boldBefore + measure + after;
           // Vmax — wstaw wartość jeśli wpisana
           {
@@ -2303,8 +2371,8 @@
             const tapseZEl = document.getElementById('tapse_z');
             const tapseZTxt = tapseZEl ? tapseZEl.textContent.replace(',','.') : '';
             const tapseZ = parseFloat(tapseZTxt);
-            if (!isNaN(tapseVal) && !isNaN(tapseZ)) {
-              line += '; <b>TAPSE</b> <i>' + tapseVal.toFixed(1) + ' mm (' + (tapseZ >= 0 ? '+' : '') + tapseZ.toFixed(2) + 'z)' + refNum('koestenberger') + '</i>';
+            if (tapseVal > 0) {
+              line += '; <b>TAPSE</b> ' + measureText(tapseVal, 'mm', (tapseZ >= 0 ? '+' : '') + zText(tapseZ), 'koestenberger');
             }
           }
           htmlLines.push(line);
@@ -2342,8 +2410,8 @@
             const tapseZEl = document.getElementById('tapse_z');
             const tapseZTxt = tapseZEl ? tapseZEl.textContent.replace(',','.') : '';
             const tapseZ = parseFloat(tapseZTxt);
-            if (!isNaN(tapseVal) && !isNaN(tapseZ)) {
-              line += '; <b>TAPSE</b> <i>' + tapseVal.toFixed(1) + ' mm (' + (tapseZ >= 0 ? '+' : '') + tapseZ.toFixed(2) + 'z)' + refNum('koestenberger') + '</i>';
+            if (tapseVal > 0) {
+              line += '; <b>TAPSE</b> ' + measureText(tapseVal, 'mm', (tapseZ >= 0 ? '+' : '') + zText(tapseZ), 'koestenberger');
             }
           }
           htmlLines.push(line);
@@ -2358,8 +2426,8 @@
       const mm = parseFloat(document.getElementById(id).value);
       const zTxt = document.getElementById(id + '_z').textContent;
       const z = parseFloat(zTxt.replace(',', '.'));
-      if (!isNaN(mm) && !isNaN(z)) {
-        mmParts.push('<b>' + id + '</b> <i>' + mm.toFixed(1) + ' mm (' + z.toFixed(2) + 'z)' + refNum('kampmann') + '</i>');
+      if (mm > 0) {
+        mmParts.push('<b>' + id + '</b> ' + measureText(mm, 'mm', zText(z), 'kampmann'));
       }
     });
 
@@ -2374,8 +2442,11 @@
         mmParts.push('<b>FS</b> <i>' + _fs + '%</i>');
         mmParts.push('<b>EF (Teich.)</b> <i>' + _ef + '%</i>');
       }
+      const _lvmT = lvmText('', true);
+      if (_lvmT) _lvmT.forEach(x => mmParts.push(x));
       htmlLines.push('');
-      htmlLines.push('M-Mode: ' + mmParts.join('; ') + ';');
+      const _mmNeo = kampmannNeonatalNote(w, getEffectiveAge()) && refOrder.includes('kampmann');
+      htmlLines.push('M-Mode' + (_mmNeo ? ' (norma noworodkowa)' : '') + ': ' + mmParts.join('; ') + ';');
     }
 
     // źródła
@@ -2471,7 +2542,11 @@
     const efEl = document.getElementById(p ? 'k_fk_ef_result' : 'fk_ef_result');
     if(fsEl && fsEl.textContent !== '—') mmParts.push('FS ' + fsEl.textContent);
     if(efEl && efEl.textContent !== '—') mmParts.push('EF (Teich.) ' + efEl.textContent);
-    if(mmParts.length) lines.push('M-Mode: ' + mmParts.join('; ') + ';');
+    const _lvmP = lvmText(p, false);
+    if(_lvmP) _lvmP.forEach(x => mmParts.push(x));
+    const _mmNeo = usedRefs.size > 0
+      && kampmannNeonatalNote(parseFloat(document.getElementById('weight').value), getEffectiveAge());
+    if(mmParts.length) lines.push('M-Mode' + (_mmNeo ? ' (norma noworodkowa)' : '') + ': ' + mmParts.join('; ') + ';');
 
     // ── Zastawki ─────────────────────────────────────────────────────
     const vvItems = [
@@ -2909,6 +2984,97 @@
   }
   // ────────────────────────────────────────────────────────────────────
 
+  // ── Masa lewej komory (Devereux) i LVMI (de Simone) wg wytycznych PTNT / Litwin ──
+  // Khoury 2009: 95. centyl LVMI (g/m^2,7) zależny od wieku i płci; używany przed 9. rokiem życia
+  function lvmiP95(age, boy){
+    return 77.5265 - 15.8939*age + 5.2322*Math.pow(age,1.5) - 0.4671*age*age + (boy ? 2.7380 : 0);
+  }
+  // Khoury 2009, Table 2: LVMI, centyle 10, 25, 50, 75, 90, 95. Format: [wiek od (lata), chłopcy, dziewczęta]
+  const KHOURY_LVMI = [
+    [0, [40.19, 46.92, 56.44, 66.41, 75.72, 80.1], [39.05, 48.62, 55.38, 65.98, 73.47, 85.6]],
+    [0.5, [36.17, 40.66, 44.95, 53.29, 61.27, 68.6], [32.91, 38.67, 42.04, 49.85, 52.86, 57.1]],
+    [2, [28.44, 33.88, 39.5, 45.19, 48.74, 52.4], [28.87, 31.85, 37.88, 43.11, 47.65, 55.3]],
+    [4, [27.68, 30.68, 36.96, 40.2, 45.12, 48.1], [25.85, 28.06, 32.29, 36.43, 43.47, 44.3]],
+    [6, [24.47, 28.56, 31.79, 36.28, 40.18, 44.6], [23.15, 25.77, 29.71, 33.15, 37.73, 43.5]],
+    [8, [22.45, 24.85, 29.11, 34.57, 38.25, 41], [19.07, 22.12, 26.63, 30.37, 34.3, 36]],
+    [10, [21.88, 24.71, 28.18, 31.87, 36.42, 38.2], [20.22, 23.25, 26.11, 29.63, 33.05, 35.7]],
+    [12, [21.02, 24.38, 28.8, 32.84, 39.08, 41.4], [20.47, 23.63, 26.68, 29.86, 34.65, 38.2]],
+    [14, [22.22, 25.11, 28.77, 33.49, 38.47, 40.5], [20.69, 23.55, 26.51, 29.97, 34.89, 36.9]],
+    [16, [20.72, 24.62, 29, 32.81, 37.73, 39.4], [20.06, 22.94, 26.35, 31.4, 37.93, 40]],
+  ];
+  // Przedział centylowy LVMI. Przed 9 r.ż. o przekroczeniu 95c decyduje krzywa (p95), bo tabela ma szerokie grupy wieku.
+  function lvmiCentile(lvmi, age, boy, p95){
+    if(!(age >= 0 && age <= 18)) return null;
+    if(p95 != null && lvmi > p95) return '>95c';
+    const row = KHOURY_LVMI.filter(r => age >= r[0]).pop();
+    const c = row[boy ? 1 : 2];
+    if(lvmi < c[0]) return '<10c';
+    if(lvmi < c[1]) return '10–25c';
+    if(lvmi < c[2]) return '25–50c';
+    if(lvmi < c[3]) return '50–75c';
+    if(lvmi < c[4]) return '75–90c';
+    return p95 == null && lvmi > c[5] ? '>95c' : '90–95c';
+  }
+  function lvmCalc(p){
+    const g = id => parseFloat((document.getElementById(p + id) || {}).value);
+    const ivs = g('IVSd')/10, d = g('LVEDD')/10, pw = g('LVPWd')/10;
+    if(!(ivs > 0 && d > 0 && pw > 0)) return null;
+    const hcm = parseFloat((document.getElementById('height') || {}).value);
+    const w = parseFloat((document.getElementById('weight') || {}).value);
+    const r = { lvm: 0.8*1.04*(Math.pow(ivs+d+pw,3) - Math.pow(d,3)) + 0.6 };
+    if(hcm > 0) r.lvmi = r.lvm / Math.pow(hcm/100, 2.7);
+    if(hcm > 0 && w > 0){ r.bsa = 0.024265*Math.pow(w,0.5378)*Math.pow(hcm,0.3964); r.lvmbsa = r.lvm / r.bsa; }
+    let age = NaN; try{ age = getEffectiveAge(); }catch(e){}
+    const boy = ((document.getElementById('sex') || {}).value === 'boy');
+    r.age = age;
+    r.cls = null; r.txt = '';
+    // Progi LVMI nie dotyczą niemowląt: bez oceny przed ukończeniem 1. roku życia
+    r.infant = age < 1;
+    r.noAge = isNaN(age);
+    r.p95 = age >= 0 && age < 9 ? lvmiP95(age, boy) : null;
+    r.centile = r.lvmi != null ? lvmiCentile(r.lvmi, age, boy, r.p95) : null;
+    if(r.lvmi != null && !r.infant && !r.noAge){
+      const thr = boy ? 115 : 95;
+      if(r.p95 != null){
+        if(r.lvmi > r.p95){ r.cls = 'warning'; r.txt = 'przerost, >95c dla wieku'; } else { r.cls = 'normal'; r.txt = 'prawidłowy'; }
+      } else if(r.lvmi >= 51){ r.cls = 'error'; r.txt = 'przerost istotny'; }
+      else if(age >= 16 && r.lvmbsa != null){
+        if(r.lvmbsa > thr){ r.cls = 'warning'; r.txt = 'przerost'; } else { r.cls = 'normal'; r.txt = 'prawidłowy'; }
+      } else if(r.lvmi >= 38.6){ r.cls = 'warning'; r.txt = 'przerost'; }
+      else { r.cls = 'normal'; r.txt = 'prawidłowy'; }
+    }
+    return r;
+  }
+  function lvmUpdateBox(p){
+    const res = document.getElementById(p + 'fk_lvmi_result');
+    const note = document.getElementById(p + 'fk_lvmi_note');
+    const info = document.getElementById(p + 'fk_lvm_info');
+    if(!res) return;
+    const r = lvmCalc(p);
+    if(!r){ res.textContent = '—'; res.className = 'result-cell'; if(note) note.innerHTML = 'norma zależna od wieku'; if(info) info.innerHTML = 'LVM wg Devereux; LVMI = LVM/wzrost<sup>2,7</sup>'; return; }
+    if(r.lvmi == null){ res.textContent = '—'; res.className = 'result-cell'; if(note) note.textContent = 'podaj wzrost'; }
+    else {
+      res.innerHTML = r.lvmi.toFixed(1) + ' g/m<sup>2,7</sup>';
+      res.className = 'result-cell' + (r.cls ? ' ' + r.cls : '');
+      if(note) note.textContent = r.infant ? 'bez oceny do 1 r.ż.' : r.noAge ? 'podaj wiek' : r.txt;
+    }
+    if(info){
+      let t = 'LVM ' + r.lvm.toFixed(0) + ' g';
+      if(r.age >= 16 && r.lvmbsa != null) t += ' · LVM/BSA ' + r.lvmbsa.toFixed(0) + ' g/m²';
+      if(r.centile) t += ' · LVMI ' + r.centile + (r.p95 != null ? ', 95c = ' + r.p95.toFixed(1).replace('.', ',') : '') + ' (Khoury 2009)';
+      info.textContent = t;
+    }
+  }
+  function lvmText(p, html){
+    const r = lvmCalc(p);
+    if(!r) return null;
+    const a = html ? '<b>LVM</b> <i>' + r.lvm.toFixed(0) + ' g</i>' : 'LVM ' + r.lvm.toFixed(0) + ' g';
+    if(r.lvmi == null) return [a];
+    let b = html ? '<b>LVMI</b> <i>' + r.lvmi.toFixed(1) + ' g/m^2,7</i>' : 'LVMI ' + r.lvmi.toFixed(1) + ' g/m^2,7';
+    if(r.cls && r.cls !== 'normal') b += ' (' + r.txt + ')';
+    return [a, b];
+  }
+
   function recalcAll(){
     const h=parseFloat(document.getElementById("height").value);
     const w=parseFloat(document.getElementById("weight").value);
@@ -2991,7 +3157,7 @@
     mmVars.forEach(id=>{
       const m=parseFloat(document.getElementById(id).value);
       if(bsa&&!isNaN(m)&&m>0){
-        const {data:kl}=kampmannLookupAuto(id,bsa,w,age);
+        const {data:kl}=kampmannLookupAuto(id,bsa,w);
         const z=kl?(m-kl.mean)/kl.sd:NaN;
         setCell(id+"_z",isNaN(z)?"—":z.toFixed(2),isNaN(z)?"":cls(z));
       } else {
@@ -3047,7 +3213,7 @@
     if(bsa){
       caSegs.forEach(s => {
         const m = parseFloat(document.getElementById(s.input).value);
-        const z = dallaireZ(s.id, m, bsa);
+        const z = dallaireZ(s.id, m, bsaHaycockOf(w, h));
         if(z === null){
           setCell("CA_" + s.id + "_z", "—", "");
         } else {
@@ -3146,12 +3312,14 @@
       if (fkFs) { fkFs.textContent = '—'; fkFs.className = 'result-cell'; }
       if (fkEf) { fkEf.textContent = '—'; fkEf.className = 'result-cell'; }
     }
+    lvmUpdateBox('');
+    updateKampmannInfo('', w, age);
 
     // ─ paski z-score M-mode ─
     if (bsa) {
       mmVars.forEach(id => {
         const m = parseFloat(document.getElementById(id).value);
-        const {data:kl} = kampmannLookupAuto(id, bsa, w, age);
+        const {data:kl} = kampmannLookupAuto(id, bsa, w);
         const z = (kl && !isNaN(m) && m > 0) ? (m - kl.mean) / kl.sd : NaN;
         updateZbar(id, isNaN(z)?null:z, zv => {
           if (!kl) return NaN;
@@ -3182,13 +3350,13 @@
 
   // ── TAPSE — Koestenberger et al. 2009 ────────────────────────────────
   // Tabela: [wiekMin_lat, wiekMax_lat, mean_cm, minus2SD_cm, plus2SD_cm, minus3SD_cm, plus3SD_cm]
-  // Grupy wiekowe wg artykułu (Tabela 1)
+  // Grupy wiekowe wg artykułu (Tabela 1), w ukończonych miesiącach: 3,5 mies. to nadal grupa 1–3 mies.
   const TAPSE_TABLE = [
     // [ageMin, ageMax,  mean,  -2SD,  +2SD,  -3SD,  +3SD]
     [0,      30/365,  0.91,  0.68,  1.15,  0.56,  1.26],  // 0–30 dni
-    [30/365, 3/12,    1.14,  0.85,  1.42,  0.71,  1.56],  // 1–3 mies.
-    [3/12,   6/12,    1.31,  1.01,  1.65,  0.86,  1.77],  // 4–6 mies.
-    [6/12,   1.0,     1.44,  1.13,  1.77,  0.97,  1.91],  // 7–12 mies.
+    [30/365, 4/12,    1.14,  0.85,  1.42,  0.71,  1.56],  // 1–3 mies.
+    [4/12,   7/12,    1.31,  1.01,  1.65,  0.86,  1.77],  // 4–6 mies.
+    [7/12,   1.0,     1.44,  1.13,  1.77,  0.97,  1.91],  // 7–12 mies.
     [1.0,    2.0,     1.55,  1.25,  1.88,  1.10,  2.00],  // 1 rok
     [2.0,    3.0,     1.65,  1.36,  1.94,  1.22,  2.09],  // 2 lata
     [3.0,    4.0,     1.74,  1.48,  2.02,  1.35,  2.14],  // 3 lata
@@ -3211,8 +3379,8 @@
 
   function tapseAgeLabel(ageYears) {
     if (ageYears < 30/365)  return '0–30 dni';
-    if (ageYears < 3/12)    return '1–3 mies.';
-    if (ageYears < 6/12)    return '4–6 mies.';
+    if (ageYears < 4/12)    return '1–3 mies.';
+    if (ageYears < 7/12)    return '4–6 mies.';
     if (ageYears < 1.0)     return '7–12 mies.';
     if (ageYears < 2.0)     return '1 rok';
     const y = Math.floor(ageYears);
@@ -3287,7 +3455,7 @@
   function syncFromPHN(echoId, phnId) { /* dane są teraz wspólne */ }
 
   // ── PHN Z-score ─────────────────────────────────────────────────
-  // Z = ln(measurement / (mean * BSA^alpha)) / SD
+  // Lopez 2017: Z = (measurement / BSA^alpha − mean) / SD
   const PHN_PARAMS = {
     MVAP:     {alpha:0.50, mean:2.31,  sd:0.24},
     MVLAT:    {alpha:0.50, mean:2.23,  sd:0.22},
@@ -3339,7 +3507,7 @@
     // Przeliczenie jednostek
     if (PHN_UNIT_DIV[key] === 1) v = val / 10;   // mm → cm
     // MVA/TVA wpisywane w cm² - bez przeliczania
-    const z = Math.log(v / (p.mean * Math.pow(bsa, p.alpha))) / p.sd;
+    const z = (v / Math.pow(bsa, p.alpha) - p.mean) / p.sd;
     return z;
   }
 
@@ -3578,7 +3746,7 @@
     const aoParts = [];
     aoParams.forEach(p => {
       const m = phnMeasure(p.id, p.id, p.unit);
-      if (m) aoParts.push('<b>' + p.label + '</b> <i>' + m.val.toFixed(1) + ' mm (' + m.z.toFixed(2) + 'z)</i>');
+      if (m) aoParts.push('<b>' + p.label + '</b> <i>' + m.val.toFixed(1) + ' mm' + (m.z === null ? '' : ' (' + m.z.toFixed(2) + 'z)') + '</i>');
     });
     if (aoParts.length) {
       lines.push('');
@@ -3659,6 +3827,8 @@
     syncGlobalToAll();
     recalcAll();
     recalcPHN();
+    recalcCant();
+    refreshEchoExt();
     recalcHR();
     recalcREKG();
     recalcKons();
@@ -3700,7 +3870,7 @@
     const kToggle = document.getElementById('k_sex_toggle');
     if(kSex) kSex.value = hidden.value;
     if(kToggle){ if(hidden.value==='boy') kToggle.classList.add('boy'); else kToggle.classList.remove('boy'); }
-    recalcAll(); recalcPHN(); recalcCant(); recalcHR(); recalcREKG(); recalcKons(); recalcBP(); cmrRecalc();
+    recalcAll(); recalcPHN(); recalcCant(); refreshEchoExt(); recalcHR(); recalcREKG(); recalcKons(); recalcBP(); cmrRecalc();
   }
 
   function formatAgeFromDob(dobStr){
@@ -4045,6 +4215,14 @@
     '3DLVESV': {a:2.958, b:1.355, s:0.297},
   };
 
+  // Cantinotti 2014b (zastawki, aorta, t. płucna, IVSd/LVPWd): praca obejmuje 0–36 mies. i BSA 0,12–0,67 m².
+  // Poza tym zakresem nie liczymy z-score. Bez podanego wieku decyduje samo BSA.
+  const CANT14B_KEYS = ['MVann','TVann','AVann','PVann','SOV','STJb','AscAo','ArchIA','ArchLCA','Isthmus','MPAb','RPAb','LPAb'];
+  const CANT14B_NOTE = 'tylko 0–3 lata';
+  function cant14bInRange(bsaH, ageYears) {
+    return bsaH >= 0.12 && bsaH <= 0.67 && !(ageYears > 3);
+  }
+
   // Special sqrt models: Z = [√y − (a + b·√BSA)] / SEE
   const CANT_SQRT = {
     MVann: {a:1.953, b:3.080, s:0.164},
@@ -4055,7 +4233,10 @@
   function recalcCant() {
     const h = parseFloat(document.getElementById('height').value);
     const w = parseFloat(document.getElementById('weight').value);
-    if(isNaN(h)||isNaN(w)||h<=0||w<=0){ return; }
+    if(isNaN(h)||isNaN(w)||h<=0||w<=0){
+      document.querySelectorAll('[id^="cant_"][id$="_z"]').forEach(el => { el.textContent = '—'; el.style.color = ''; });
+      return;
+    }
     // BSA Haycock
     const bsa = 0.024265 * Math.pow(w, 0.5378) * Math.pow(h, 0.3964);
 
@@ -4107,6 +4288,9 @@
       const val = parseFloat((document.getElementById(inpId)||{}).value);
       const zEl = document.getElementById(inpId + '_z');
       if(!zEl) return;
+      if(val > 0 && CANT14B_KEYS.includes(key) && !cant14bInRange(bsa, getEffectiveAge())) {
+        zEl.textContent = CANT14B_NOTE; zEl.style.color = '#a0aec0'; zEl.style.fontWeight = '400'; return;
+      }
       const c = model === 'sqrt' ? CANT_SQRT[key] : CANT[key];
       const z = model === 'sqrt' ? zsqrt(val, c) : zln(val, c);
       if(z === null || isNaN(z)) { zEl.textContent = '—'; zEl.style.color=''; return; }
@@ -4930,6 +5114,14 @@
       if(t) parts.push(t);
     }
 
+    // Źródło norm EKG (odnośnik ⁷ w linii EKG) — po źródłach echo
+    if(ekg.includes('⁷')){
+      const ekgRef = '7) Bratincsák A, et al. 2020;';
+      const last = parts.length - 1;
+      if(/(^|<br>)1\) [^<]*;$/.test(parts[last])) parts[last] += ' ' + ekgRef;
+      else parts.push(ekgRef);
+    }
+
     // 6. Wnioski
     const wnioski = getKonsSectText('wnioski').trim();
     if(wnioski) parts.push('<b>Wn.:</b> ' + wnioski.replace(/\n/g, BR));
@@ -4989,6 +5181,7 @@
     const sex       = (document.getElementById('sex')||{}).value || 'girl';
     const age       = getKonsAge2();
     const bsa = (!isNaN(heightVal)&&!isNaN(weightVal)) ? 0.007184 * Math.pow(weightVal, 0.425) * Math.pow(heightVal, 0.725) : NaN;
+    const bsaH = bsaHaycockOf(weightVal, heightVal);
     const bmi = (!isNaN(heightVal)&&!isNaN(weightVal)&&heightVal>0) ? weightVal/Math.pow(heightVal/100,2) : NaN;
 
     // Auto-TVI: jeśli wpisano PGmax TV → włącz wariant TVI
@@ -5012,6 +5205,8 @@
       if(kFs){kFs.textContent='—';kFs.className='result-cell';}
       if(kEf){kEf.textContent='—';kEf.className='result-cell';}
     }
+    lvmUpdateBox('k_');
+    updateKampmannInfo('k_', weightVal, age);
 
     // TAPSE
     recalcKonsTAPSE();
@@ -5021,7 +5216,7 @@
     if(!isNaN(bsa)){
       mmVarsList.forEach(id=>{
         const m=parseFloat((document.getElementById('k_'+id)||{}).value);
-        const {data:kl}=kampmannLookupAuto(id,bsa,weightVal,age);
+        const {data:kl}=kampmannLookupAuto(id,bsa,weightVal);
         const z=(kl&&!isNaN(m)&&m>0)?(m-kl.mean)/kl.sd:NaN;
         updateZbarK(id,isNaN(z)?null:z,zv=>{
           if(!kl) return NaN;
@@ -5063,7 +5258,7 @@
       const caMap={CA_LMCA:'LMCA',CA_LAD:'LAD',CA_Cx:'Cx',CA_RCAprox:'RCAprox',CA_RCAmed:'RCAmed',CA_RCAdist:'RCAdist'};
       Object.entries(caMap).forEach(([id,seg])=>{
         const m=parseFloat((document.getElementById('k_'+id)||{}).value);
-        const z=dallaireZ(seg,m,bsa);
+        const z=dallaireZ(seg,m,bsaH);
         const el=document.getElementById('k_'+id+'_z');
         if(el){ el.textContent=(z!==null&&!isNaN(z))?(z>=0?'+':'')+z.toFixed(2)+'z':'—'; el.style.color=(z!==null&&Math.abs(z)>=2)?(Math.abs(z)>=3?'#e00020':'#d69e2e'):'#276749'; }
       });
@@ -5071,7 +5266,7 @@
       const atriaCant = {LAA:{a:2.191,b:0.894,s:0.165}, RAA:{a:2.235,b:0.911,s:0.178}};
       Object.entries(atriaCant).forEach(([id,c])=>{
         const m=parseFloat((document.getElementById('k_'+id)||{}).value);
-        const z=(!isNaN(m)&&m>0&&bsa>0)?(Math.log(m)-(c.a+c.b*Math.log(bsa)))/c.s:null;
+        const z=(!isNaN(m)&&m>0&&bsaH>0)?(Math.log(m)-(c.a+c.b*Math.log(bsaH)))/c.s:null;
         const el=document.getElementById('k_'+id+'_z');
         if(el){
           if(z===null||isNaN(z)){el.textContent='—';el.style.color='';return;}
@@ -5167,7 +5362,7 @@
   }
 
   function recalcKonsEKG2(){
-    const sexRaw=(document.getElementById('k_sex')||{}).value||'girl';
+    const sexRaw=(document.getElementById('sex')||{}).value||'girl';
     const sex=(sexRaw==='boy'||sexRaw==='M')?'M':'F';
     const age=getKonsAge2();
     const lbl=document.getElementById('k_ekg_group');
@@ -5770,39 +5965,48 @@
   function _c14r(id,bsa){const p=_C14[id];if(!p)return null;const rr=[-2,0,2].reduce((o,z)=>{let v;if(p.m==='A')v=Math.exp(p.a+p.b*Math.log(bsa)+z*p.e);else if(p.m==='B'){const s=p.a+p.b*Math.sqrt(bsa)+z*p.e;v=s*s;}else v=p.a+p.b*bsa+z*p.e;o[z]=v;return o;},{});return rr;}
   function _llz(c,v,bsa){if(!c||!v||v<=0)return null;return(Math.log(v)-(c.a+c.b*Math.log(bsa)))/c.e;}
   function _llr(c,bsa){if(!c)return null;return{'-2':Math.exp(c.a+c.b*Math.log(bsa)-2*c.e),'0':Math.exp(c.a+c.b*Math.log(bsa)),'2':Math.exp(c.a+c.b*Math.log(bsa)+2*c.e)};}
-  function _p08z(id,v,bsa){const p=_P08[id];if(!p||!v||v<=0)return null;const[b0,b1,b2,b3]=p.b;const m=b0+b1*bsa+b2*bsa*bsa+b3*bsa*bsa*bsa;return(Math.log(v)-m)/Math.sqrt(p.mse);}
-  function _p08r(id,bsa){const p=_P08[id];if(!p)return null;const[b0,b1,b2,b3]=p.b;const m=b0+b1*bsa+b2*bsa*bsa+b3*bsa*bsa*bsa;const s=Math.sqrt(p.mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}
+  // Pettersen 2008: równania w cm, pomiary i zakresy w mm; BSA wg DuBois jak w Konsultacji
+  function _p08p(id,bsa){
+    const c=_P08[id]?[..._P08[id].b,_P08[id].mse]:pettersen[id];
+    if(!c)return null;
+    const[b0,b1,b2,b3,mse]=c;
+    return{m:b0+b1*bsa+b2*bsa*bsa+b3*bsa*bsa*bsa,s:Math.sqrt(mse)};
+  }
+  function _p08z(id,v,bsa){const p=_p08p(id,bsa);if(!p||!v||v<=0)return null;return(Math.log(v/10)-p.m)/p.s;}
+  function _p08r(id,bsa){const p=_p08p(id,bsa);if(!p)return null;return{'-2':10*Math.exp(p.m-2*p.s),'0':10*Math.exp(p.m),'2':10*Math.exp(p.m+2*p.s)};}
   function _d11z(id,v,bsa){const p=_D11[id];if(!p||!v||v<=0)return null;const x=Math.sqrt(bsa);return(v-(p.a+p.b*x))/(p.as+p.bs*x);}
   function _d11r(id,bsa){const p=_D11[id];if(!p)return null;const x=Math.sqrt(bsa),m=p.a+p.b*x,se=p.as+p.bs*x;return{'-2':m-2*se,'0':m,'2':m+2*se};}
-  function _kmpz(id,v,bsaD){const kl=kampmannLookup(id,bsaD);return kl?(v-kl.mean)/kl.sd:null;}
-  function _kmpr(id,bsaD){const kl=kampmannLookup(id,bsaD);return kl?{'-2':kl.minus2tab,'0':kl.mean,'2':kl.plus2tab}:null;}
+  // Jak w Konsultacji: noworodki 2–4 kg wg masy (Tab. 1), pozostali wg BSA (Tab. 2)
+  function _kmp(id,bsaD){return kampmannLookupAuto(id,bsaD,parseFloat(document.getElementById('weight').value)).data;}
+  function _kmpz(id,v,bsaD){const kl=_kmp(id,bsaD);return kl?(v-kl.mean)/kl.sd:null;}
+  function _kmpr(id,bsaD){const kl=_kmp(id,bsaD);return kl?{'-2':kl.minus2tab,'0':kl.mean,'2':kl.plus2tab}:null;}
   function _phnz(key,v,bsa){return phnZ(key,v,bsa);}
   function _phnr(key,bsa){const p=PHN_PARAMS[key];if(!p)return null;const toV=z=>{const vi=(p.mean+z*p.sd)*Math.pow(bsa,p.alpha);return PHN_UNIT_DIV[key]===0?vi:vi*10;};return{'-2':toV(-2),'0':toV(0),'2':toV(2)};}
 
   // Mapa: id → {unit, pubs:[{name, useD(czy DuBois), zFn, rFn}]}
   const EXT_MAP={
-    AoAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('AoAnn',v,b),r:(b)=>_c14r('AoAnn',b)},{n:'Pett.2008',z:(v,b)=>_p08z('AoAnn',v,b),r:(b)=>_p08r('AoAnn',b)},{n:'Lopez2017',z:(v,b)=>_phnz('ANN',v,b),r:(b)=>_phnr('ANN',b)}]},
+    AoAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('AoAnn',v,b),r:(b)=>_c14r('AoAnn',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('AoAnn',v,d),r:(b,d)=>_p08r('AoAnn',d)},{n:'Lopez2017',z:(v,b)=>_phnz('ANN',v,b),r:(b)=>_phnr('ANN',b)}]},
     SoV:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('SoV',v,b),r:(b)=>_c14r('SoV',b)},{n:'Lopez2017',z:(v,b)=>_phnz('ROOT',v,b),r:(b)=>_phnr('ROOT',b)}]},
     STJ:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('STJ',v,b),r:(b)=>_c14r('STJ',b)},{n:'Lopez2017',z:(v,b)=>_phnz('STJ',v,b),r:(b)=>_phnr('STJ',b)}]},
     AscAo:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('AscAo',v,b),r:(b)=>_c14r('AscAo',b)},{n:'Lopez2017',z:(v,b)=>_phnz('AAO',v,b),r:(b)=>_phnr('AAO',b)}]},
-    TArch:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>pettersenZ('TArch',v,b),r:(b)=>{const p=pettersen['TArch'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('ARCHPROX',v,b),r:(b)=>_phnr('ARCHPROX',b)}]},
-    DistArch:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>pettersenZ('DistAo',v,b),r:(b)=>{const p=pettersen['DistAo'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('ARCHDIST',v,b),r:(b)=>_phnr('ARCHDIST',b)}]},
-    Isthm:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('Isthm',v,b),r:(b)=>_c14r('Isthm',b)},{n:'Pett.2008',z:(v,b)=>pettersenZ('Isthm',v,b),r:(b)=>{const p=pettersen['Isthm'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('ISTH',v,b),r:(b)=>_phnr('ISTH',b)}]},
-    PVAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('PVAnn',v,b),r:(b)=>_c14r('PVAnn',b)},{n:'Pett.2008',z:(v,b)=>pettersenZ('PVAnn',v,b),r:(b)=>{const p=pettersen['PVAnn'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('PVSAX',v,b),r:(b)=>_phnr('PVSAX',b)}]},
-    MPA:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>pettersenZ('MPA',v,b),r:(b)=>{const p=pettersen['MPA'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('MPA',v,b),r:(b)=>_phnr('MPA',b)}]},
-    RPA:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>pettersenZ('RPA',v,b),r:(b)=>{const p=pettersen['RPA'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('RPA',v,b),r:(b)=>_phnr('RPA',b)}]},
-    LPA:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>pettersenZ('LPA',v,b),r:(b)=>{const p=pettersen['LPA'];if(!p)return null;const[b0,b1,b2,b3,mse]=p,m=b0+b1*b+b2*b*b+b3*b*b*b,s=Math.sqrt(mse);return{'-2':Math.exp(m-2*s),'0':Math.exp(m),'2':Math.exp(m+2*s)};}},{n:'Lopez2017',z:(v,b)=>_phnz('LPA',v,b),r:(b)=>_phnr('LPA',b)}]},
-    MVAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('MVAnn',v,b),r:(b)=>_c14r('MVAnn',b)},{n:'Pett.2008',z:(v,b)=>_p08z('MVAnn',v,b),r:(b)=>_p08r('MVAnn',b)},{n:'Lopez2017',z:(v,b)=>_phnz('MVAP',v,b),r:(b)=>_phnr('MVAP',b)}]},
+    TArch:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('TArch',v,d),r:(b,d)=>_p08r('TArch',d)},{n:'Lopez2017',z:(v,b)=>_phnz('ARCHPROX',v,b),r:(b)=>_phnr('ARCHPROX',b)}]},
+    DistArch:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('DistAo',v,d),r:(b,d)=>_p08r('DistAo',d)},{n:'Lopez2017',z:(v,b)=>_phnz('ARCHDIST',v,b),r:(b)=>_phnr('ARCHDIST',b)}]},
+    Isthm:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('Isthm',v,b),r:(b)=>_c14r('Isthm',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('Isthm',v,d),r:(b,d)=>_p08r('Isthm',d)},{n:'Lopez2017',z:(v,b)=>_phnz('ISTH',v,b),r:(b)=>_phnr('ISTH',b)}]},
+    PVAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('PVAnn',v,b),r:(b)=>_c14r('PVAnn',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('PVAnn',v,d),r:(b,d)=>_p08r('PVAnn',d)},{n:'Lopez2017',z:(v,b)=>_phnz('PVSAX',v,b),r:(b)=>_phnr('PVSAX',b)}]},
+    MPA:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('MPA',v,d),r:(b,d)=>_p08r('MPA',d)},{n:'Lopez2017',z:(v,b)=>_phnz('MPA',v,b),r:(b)=>_phnr('MPA',b)}]},
+    RPA:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('RPA',v,d),r:(b,d)=>_p08r('RPA',d)},{n:'Lopez2017',z:(v,b)=>_phnz('RPA',v,b),r:(b)=>_phnr('RPA',b)}]},
+    LPA:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('LPA',v,d),r:(b,d)=>_p08r('LPA',d)},{n:'Lopez2017',z:(v,b)=>_phnz('LPA',v,b),r:(b)=>_phnr('LPA',b)}]},
+    MVAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('MVAnn',v,b),r:(b)=>_c14r('MVAnn',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('MVAnn',v,d),r:(b,d)=>_p08r('MVAnn',d)},{n:'Lopez2017',z:(v,b)=>_phnz('MVAP',v,b),r:(b)=>_phnr('MVAP',b)}]},
     TVAnn:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('TVAnn',v,b),r:(b)=>_c14r('TVAnn',b)},{n:'Lopez2017',z:(v,b)=>_phnz('TVAP',v,b),r:(b)=>_phnr('TVAP',b)}]},
-    LVEDD:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('LVEDD',v,b),r:(b)=>_c14r('LVEDD',b)},{n:'Pett.2008',z:(v,b)=>_p08z('LVEDD',v,b),r:(b)=>_p08r('LVEDD',b)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVEDD',v,d),r:(b,d)=>_kmpr('LVEDD',d)},{n:'Lopez2017',z:(v,b)=>_phnz('LVEDD',v,b),r:(b)=>_phnr('LVEDD',b)}]},
-    LVESD:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('LVESD',v,b),r:(b)=>_c14r('LVESD',b)},{n:'Pett.2008',z:(v,b)=>_p08z('LVESD',v,b),r:(b)=>_p08r('LVESD',b)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVESD',v,d),r:(b,d)=>_kmpr('LVESD',d)}]},
-    IVSd:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('IVSd',v,b),r:(b)=>_c14r('IVSd',b)},{n:'Pett.2008',z:(v,b)=>_p08z('IVSd',v,b),r:(b)=>_p08r('IVSd',b)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('IVSd',v,d),r:(b,d)=>_kmpr('IVSd',d)}]},
+    LVEDD:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('LVEDD',v,b),r:(b)=>_c14r('LVEDD',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('LVEDD',v,d),r:(b,d)=>_p08r('LVEDD',d)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVEDD',v,d),r:(b,d)=>_kmpr('LVEDD',d)},{n:'Lopez2017',z:(v,b)=>_phnz('LVEDD',v,b),r:(b)=>_phnr('LVEDD',b)}]},
+    LVESD:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('LVESD',v,b),r:(b)=>_c14r('LVESD',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('LVESD',v,d),r:(b,d)=>_p08r('LVESD',d)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVESD',v,d),r:(b,d)=>_kmpr('LVESD',d)}]},
+    IVSd:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('IVSd',v,b),r:(b)=>_c14r('IVSd',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('IVSd',v,d),r:(b,d)=>_p08r('IVSd',d)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('IVSd',v,d),r:(b,d)=>_kmpr('IVSd',d)}]},
     IVSs:{u:'mm',pubs:[{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('IVSs',v,d),r:(b,d)=>_kmpr('IVSs',d)}]},
-    LVPWd:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('LVPWd',v,b),r:(b)=>_c14r('LVPWd',b)},{n:'Pett.2008',z:(v,b)=>_p08z('LVPWd',v,b),r:(b)=>_p08r('LVPWd',b)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVPWd',v,d),r:(b,d)=>_kmpr('LVPWd',d)}]},
+    LVPWd:{u:'mm',pubs:[{n:'Cant.2014',z:(v,b)=>_c14z('LVPWd',v,b),r:(b)=>_c14r('LVPWd',b)},{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('LVPWd',v,d),r:(b,d)=>_p08r('LVPWd',d)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVPWd',v,d),r:(b,d)=>_kmpr('LVPWd',d)}]},
     LVPWs:{u:'mm',pubs:[{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('LVPWs',v,d),r:(b,d)=>_kmpr('LVPWs',d)}]},
-    RVDD:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>_p08z('RVDD',v,b),r:(b)=>_p08r('RVDD',b)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('RVDD',v,d),r:(b,d)=>_kmpr('RVDD',d)}]},
+    RVDD:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('RVDD',v,d),r:(b,d)=>_p08r('RVDD',d)},{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('RVDD',v,d),r:(b,d)=>_kmpr('RVDD',d)}]},
     RVAWd:{u:'mm',pubs:[{n:'Kampmann',D:true,z:(v,b,d)=>_kmpz('RVAWd',v,d),r:(b,d)=>_kmpr('RVAWd',d)}]},
-    LADiam:{u:'mm',pubs:[{n:'Pett.2008',z:(v,b)=>_p08z('LADiam',v,b),r:(b)=>_p08r('LADiam',b)}]},
+    LADiam:{u:'mm',pubs:[{n:'Pett.2008',D:true,z:(v,b,d)=>_p08z('LADiam',v,d),r:(b,d)=>_p08r('LADiam',d)}]},
     LVEDArea:{u:'cm²',pubs:[{n:'Cant.2014a',z:(v,b)=>_llz(_C14A['LVEDArea'],v,b),r:(b)=>_llr(_C14A['LVEDArea'],b)}]},
     LVESArea:{u:'cm²',pubs:[{n:'Cant.2014a',z:(v,b)=>_llz(_C14A['LVESArea'],v,b),r:(b)=>_llr(_C14A['LVESArea'],b)}]},
     LVLength:{u:'mm',pubs:[{n:'Cant.2014a',z:(v,b)=>_llz(_C14A['LVLength'],v,b),r:(b)=>_llr(_C14A['LVLength'],b)}]},
@@ -5837,6 +6041,12 @@
     RCA:'RCA std',RCAprox:'RCA prox',
   };
 
+  // Po zmianie danych pacjenta przelicz, jeśli zakładka jest otwarta (otwarcie zakładki i tak przelicza)
+  function refreshEchoExt(){
+    const tab=document.getElementById('tab-echoext');
+    if(tab&&tab.classList.contains('active-tab')) recalcEchoExt();
+  }
+
   function recalcEchoExt(){
     const h=parseFloat((document.getElementById('height')||{}).value);
     const w=parseFloat((document.getElementById('weight')||{}).value);
@@ -5853,30 +6063,56 @@
     function zBg(z){if(z===null||isNaN(z))return'transparent';const a=Math.abs(z);return a<=2?'#f0fff4':a<=2.5?'#fefcbf':a<=3?'#feebcb':'#fff5f5';}
     function fSign(z){return z>=0?'+':'';}
 
-    // Render jednego wiersza parametru
-    function renderParam(pid, cfg){
+    const age=getEffectiveAge();
+
+    // z-score i zakresy jednego parametru
+    function renderResults(pid, cfg){
       const val=parseFloat(_extValues[pid]||'');
-      const label=EXT_PARAM_LABELS[pid]||pid;
-      const stored=_extValues[pid]||'';
 
       // Oblicz z-score dla każdej pub
       const results=cfg.pubs.map(pub=>{
         if(isNaN(val)||val<=0) return {n:pub.n,z:null,r:null};
-        const bsa=pub.D?bsaD:bsaH;
-        const z=pub.D?pub.z(val,bsaH,bsaD):pub.z(val,bsa);
-        const r=pub.D?pub.r(bsaH,bsaD):pub.r(bsa);
+        if(pub.n==='Cant.2014'&&!cant14bInRange(bsaH,age)) return {n:pub.n,z:null,r:null,out:true};
+        const z=pub.D?pub.z(val,bsaH,bsaD):pub.z(val,bsaH);
+        const r=pub.D?pub.r(bsaH,bsaD):pub.r(bsaH);
         return {n:pub.n,z,r};
-      }).filter(x=>x.z!==null&&!isNaN(x.z));
+      }).filter(x=>x.out||(x.z!==null&&!isNaN(x.z)));
 
       // Wiersz z-score + wiersz źródeł
       let zRow='', srcRow='';
       results.forEach(res=>{
+        if(res.out){
+          zRow+=`<span style="display:inline-block;text-align:center;min-width:64px;margin-right:4px;padding:1px 4px;color:#a0aec0;font-size:0.82rem;">—</span>`;
+          srcRow+=`<span style="display:inline-block;min-width:64px;margin-right:4px;text-align:center;font-size:0.65rem;color:#718096;padding:0 4px;">${res.n}<br><span style="color:#a0aec0;">${CANT14B_NOTE}</span></span>`;
+          return;
+        }
         const d=cfg.u==='ml'?0:cfg.u==='cm²'?2:1;
         const rng=res.r?`${Number(res.r['-2']).toFixed(d)}–${Number(res.r['2']).toFixed(d)}`:'';
         zRow+=`<span style="display:inline-block;text-align:center;min-width:64px;margin-right:4px;background:${zBg(res.z)};border-radius:4px;padding:1px 4px;font-weight:700;color:${zCol(res.z)};font-size:0.82rem;">${fSign(res.z)}${res.z.toFixed(2)}z</span>`;
         srcRow+=`<span style="display:inline-block;min-width:64px;margin-right:4px;text-align:center;font-size:0.65rem;color:#718096;padding:0 4px;">${res.n}${rng?'<br><span style=\'color:#a0aec0;\'>'+rng+'</span>':''}</span>`;
       });
 
+      return results.length?`<span style="display:inline-flex;flex-direction:column;gap:1px;">\
+<span style="display:flex;">${zRow}</span>\
+<span style="display:flex;">${srcRow}</span>\
+</span>`:'';
+    }
+
+    // Pola już są na stronie: odśwież same wyniki, żeby nie zabierać kursora podczas pisania
+    if(document.getElementById('ext_LVEDD')){
+      Object.entries(EXT_MAP).forEach(([pid,cfg])=>{
+        const inp=document.getElementById('ext_'+pid), out=document.getElementById('ext_res_'+pid);
+        if(!inp||!out) return;
+        if(inp!==document.activeElement&&inp.value!==(_extValues[pid]||'')+'') inp.value=_extValues[pid]||'';
+        out.innerHTML=renderResults(pid,cfg);
+      });
+      return;
+    }
+
+    // Render jednego wiersza parametru
+    function renderParam(pid, cfg){
+      const label=EXT_PARAM_LABELS[pid]||pid;
+      const stored=_extValues[pid]||'';
       return `<div style="display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap;padding:0.3rem 0;border-bottom:1px solid #f0f0f0;">
         <span style="font-size:0.80rem;font-weight:600;color:#2d3748;min-width:95px;">${label}</span>
         <span style="display:inline-flex;align-items:center;gap:3px;">
@@ -5885,10 +6121,7 @@
             oninput="_extValues['${pid}']=this.value;recalcEchoExt()"/>
           <span style="font-size:0.72rem;color:#a0aec0;">${cfg.u}</span>
         </span>
-        ${results.length?`<span style="display:inline-flex;flex-direction:column;gap:1px;">\
-<span style="display:flex;">${zRow}</span>\
-<span style="display:flex;">${srcRow}</span>\
-</span>`:''}
+        <span id="ext_res_${pid}">${renderResults(pid,cfg)}</span>
       </div>`;
     }
 
@@ -6329,7 +6562,7 @@
         const z=(val-pred)/seg.sd;
         return seg.name.replace(/<[^>]+>/g,'')+': '+cmrFmt(val)+' mm ('+(z>=0?'+':'')+z.toFixed(2)+'z)';
       }).filter(Boolean);
-      if(aoLines.length){lines.push('Aorta (Kawel et al. 2012):');lines.push(...aoLines);lines.push('');}
+      if(aoLines.length){lines.push('Aorta (Kaiser et al. 2008):');lines.push(...aoLines);lines.push('');}
 
       const paLines=CMR_PA.map((seg,i)=>{
         const val=parseFloat((document.getElementById('cmrpa_'+i)||{}).value);
@@ -6338,7 +6571,7 @@
         const z=(val-pred)/seg.sd;
         return seg.name.replace(/<[^>]+>/g,'')+': '+cmrFmt(val)+' mm ('+(z>=0?'+':'')+z.toFixed(2)+'z)';
       }).filter(Boolean);
-      if(paLines.length){lines.push('Tętnice płucne (Kaiser et al. 2008):');lines.push(...paLines);lines.push('');}
+      if(paLines.length){lines.push('Tętnice płucne (Knobel et al. 2011):');lines.push(...paLines);lines.push('');}
     }
 
     // LA i RA
@@ -6486,5 +6719,278 @@
     }
   });
 })();
+
+  // ── Import raportu echo (CSV z aparatu Philips) ─────────────────────
+  let ECHO_IMPORT_FUNC = null;
+  function echoParseCSV(text){
+    text = text.replace(/^﻿/, '');
+    const rows = [];
+    text.split(/\r?\n/).forEach(line => {
+      if(!line.trim()) return;
+      const cells = []; let cur = '', q = false;
+      for(const ch of line){
+        if(ch === '"'){ q = !q; }
+        else if(ch === ',' && !q){ cells.push(cur); cur = ''; }
+        else cur += ch;
+      }
+      cells.push(cur);
+      rows.push(cells.map(c => c.trim()));
+    });
+    return rows;
+  }
+  function echoNum(str){
+    if(!str) return null;
+    const m = str.replace(',', '.').match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : null;
+  }
+  function echoParseWeight(str){
+    if(!str) return null;
+    const kg = str.match(/(\d+(?:[.,]\d+)?)\s*kg/i), g = str.match(/(\d+)\s*g\b/i);
+    if(!kg && !g) return null;
+    return (kg ? parseFloat(kg[1].replace(',', '.')) : 0) + (g ? parseInt(g[1],10)/1000 : 0);
+  }
+  function echoImportFile(inp){
+    const file = inp.files && inp.files[0];
+    if(!file) return;
+    const rd = new FileReader();
+    rd.onload = () => { try { echoShowImport(echoParseCSV(String(rd.result))); } catch(e){ alert('Nie udało się odczytać raportu: ' + e.message); } inp.value = ''; };
+    rd.readAsText(file, 'utf-8');
+  }
+  function echoShowImport(rows){
+    // wartości pierwszego wystąpienia: wiersz "    Dist"/"    Area" po nagłówku parametru
+    const get = (names, sub) => {
+      names = [].concat(names);
+      for(let i=0;i<rows.length;i++){
+        if(names.indexOf(rows[i][0]) >= 0){
+          for(let j=i+1;j<Math.min(i+4,rows.length);j++){
+            if(rows[j][0] && [].concat(sub).indexOf(rows[j][0].trim()) >= 0) return echoNum(rows[j][1]);
+          }
+        }
+      }
+      return null;
+    };
+    const flat = n => { for(const r of rows){ if(r[0] === n) return echoNum(r[1]); } return null; };
+    let wt = null, ht = null, sexv = null;
+    for(const r of rows){
+      if(r[0] === 'Wt' && wt === null) wt = echoParseWeight(r[1]);
+      if(r[0] === 'Ht' && ht === null) ht = echoNum(r[1]);
+      if(r[0] === 'Gender' && sexv === null){ const g = (r[1]||'').trim().toUpperCase(); sexv = g==='F' ? 'girl' : (g==='M' ? 'boy' : null); }
+    }
+    let dobRaw = null;
+    for(const r of rows){ if(r[0] === 'DOB' && dobRaw === null){ const m = (r[1]||'').match(/(\d{1,2})\D(\d{1,2})\D(\d{4})/); if(m) dobRaw = m[1].padStart(2,'0') + m[2].padStart(2,'0') + m[3]; } }
+    const mm = v => v == null ? null : Math.round(v*100)/10;   // cm -> mm, 0.1 mm
+    const eda = get('RV EDA','Area'), esa = get('RV ESA','Area');
+    const fac = (eda && esa != null) ? (eda-esa)/eda*100 : null;
+    const items = [
+      {l:'Płeć', v:sexv, u:'', sex:true},
+      {l:'Data urodzenia', v:dobRaw, u:'', str:true, ids:['pt_dob']},
+      {l:'Masa ciała', v:wt, u:'kg', ids:['weight']},
+      {l:'Wzrost', v:ht, u:'cm', ids:['height']},
+      {l:'IVSd', v:mm(get(['IVSd (2D)','IVSd (MM)'],'Dist')), u:'mm', ids:['k_IVSd','IVSd']},
+      {l:'LVEDD (LVIDd)', v:mm(get(['LVIDd (2D)','LVIDd (MM)'],'Dist')), u:'mm', ids:['k_LVEDD','LVEDD']},
+      {l:'LVESD (LVIDs)', v:mm(get(['LVIDs (2D)','LVIDs (MM)'],'Dist')), u:'mm', ids:['k_LVESD','LVESD']},
+      {l:'LVPWd', v:mm(get(['LVPWd (2D)','LVPWd (MM)'],'Dist')), u:'mm', ids:['k_LVPWd','LVPWd']},
+      {l:'RVDD (RVIDd)', v:mm(get(['RVIDd (2D)','RVIDd (MM)'],'Dist')), u:'mm', ids:['k_RVDD','RVDD']},
+      {l:'AV (Ao Ann Diam)', v:mm(get('Ao Ann Diam','Dist')), u:'mm', ids:['k_AoAnn','AoAnn']},
+      {l:'LA area', v:get(['LA Area','LA A4Cs'],['Area','Atrial Area']), u:'cm²', ids:['k_LAA']},
+      {l:'RA area', v:get(['RA area','RA A4Cs'],['Area','Atrial Area']), u:'cm²', ids:['k_RAA']},
+      {l:'STJ', v:mm(get('Ao STJ Diam','Dist')), u:'mm', ids:['k_STJ']},
+      {l:'SoV (Ao Sinus)', v:mm(get('Ao Sinus Diam','Dist')), u:'mm', ids:['k_Sinus']},
+      {l:'AoAsc', v:mm(get('Asc Ao Diam','Dist')), u:'mm', ids:['k_AoAsc']},
+      {l:'MPA', v:mm(get('MPA Diam','Dist')), u:'mm', ids:['k_MPA']},
+      {l:'RPA', v:mm(get('RPA Diam','Dist')), u:'mm', ids:['k_RPA']},
+      {l:'LPA', v:mm(get('LPA Diam','Dist')), u:'mm', ids:['k_LPA']},
+      {l:'MV Diam', v:mm(get('MV Diam','Dist')), u:'mm', ids:['k_mv_val']},
+      {l:'TV Diam', v:mm(get('TV Diam','Dist')), u:'mm', ids:['k_tv_val']},
+      {l:'PV Diam', v:mm(get('PV Diam','Dist')), u:'mm', ids:['k_pv_val','k_PVAnn']},
+      {l:'AV Vmax', v:(x=>x==null?null:Math.round(x)/100)(get('AV Vmax','Vmax')), u:'m/s', ids:['k_av_vmax']},
+      {l:'PV Vmax', v:(x=>x==null?null:Math.round(x)/100)(get('PV Vmax','Vmax')), u:'m/s', ids:['k_pv_vmax']},
+      {l:'TR PGmax', v:get('TR Vmax','Max PG'), u:'mmHg', ids:['k_tv_pgmax']},
+      {l:'TAPSE', v:mm(get('TAPSE','Dist')), u:'mm', ids:['k_tapse_val']},
+      {l:'EF Simpson A4C (opis)', v:flat('EF (A4C)'), u:'%', f:'a4c'},
+      {l:'EF Simpson A2C (opis)', v:flat('EF (A2C)'), u:'%', f:'a2c'},
+      {l:'EF Simpson BP (opis)', v:flat('EF (BP)'), u:'%', f:'bp'},
+      {l:'RV FAC = (EDA−ESA)/EDA (opis)', v:fac, u:'%', f:'fac'},
+    ].filter(x => x.v != null && (x.sex || x.str || !isNaN(x.v)));
+    if(!items.length){ alert('Nie znaleziono w pliku znanych parametrów.'); return; }
+    let pn='', pdob='', pcr='';
+    rows.forEach(r => { if(r[0]==='Patient Name') pn=r[1]||''; if(r[0]==='DOB') pdob=r[1]||''; if(r[0]==='Created') pcr=r[1]||''; });
+    const pp = pn.split(',').map(x => x.trim());
+    const pini = (pp[1] ? pp[1][0] + '.' : '') + (pp[0] ? pp[0][0] + '.' : '');
+    const plabel = (pini || '?') + (pdob ? ', ur. ' + pdob : '') + (pcr ? ', raport z ' + pcr : '');
+    const old = document.getElementById('echo_import_modal'); if(old) old.remove();
+    const m = document.createElement('div');
+    m.id = 'echo_import_modal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
+    let h = '<div style="background:#fff;border-radius:10px;padding:1rem 1.2rem;max-width:460px;width:100%;max-height:90vh;overflow:auto;font-family:\'Segoe UI\',sans-serif;">';
+    h += '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Import raportu echo</div><div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem;">Pacjent: '+plabel+'</div><div style="font-size:.72rem;color:#718096;margin-bottom:.6rem;">Sprawdź wartości przed wpisaniem. Dane identyfikujące pacjenta nie są importowane.</div>';
+    items.forEach((x,i) => {
+      const val = x.str ? (x.v.slice(0,2)+'.'+x.v.slice(2,4)+'.'+x.v.slice(4)) : x.sex ? (x.v==='girl' ? 'dziewczynka' : 'chłopiec') : ((x.u === '%' || x.u==='kg') ? (Math.round(x.v*100)/100) : x.v);
+      h += '<label style="display:flex;align-items:center;gap:.5rem;padding:.2rem 0;border-bottom:1px solid #fed7d7;font-size:.82rem;"><input type="checkbox" checked data-i="'+i+'"/><span style="flex:1">'+x.l+'</span><b>'+val+' '+x.u+'</b></label>';
+    });
+    h += '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem;"><button type="button" id="echo_imp_cancel" style="padding:.3rem .8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;cursor:pointer;">Anuluj</button><button type="button" id="echo_imp_ok" style="padding:.3rem .8rem;border:none;border-radius:6px;background:#e00020;color:#fff;font-weight:700;cursor:pointer;">Wpisz do kalkulatora</button></div></div>';
+    m.innerHTML = h;
+    document.body.appendChild(m);
+    document.getElementById('echo_imp_cancel').onclick = () => m.remove();
+    document.getElementById('echo_imp_ok').onclick = () => {
+      const fn = {a4c:null,a2c:null,bp:null,fac:null}; let anyF = false;
+      m.querySelectorAll('input[type=checkbox]').forEach(cb => {
+        if(!cb.checked) return;
+        const x = items[+cb.dataset.i];
+        if(x.f){ fn[x.f] = x.v; anyF = true; return; }
+        if(x.sex){ const hs = document.getElementById('sex'); if(hs && hs.value !== x.v && typeof toggleSex === 'function') toggleSex(); return; }
+        x.ids.forEach(id => {
+          const el = document.getElementById(id);
+          if(el){ el.value = x.v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+        });
+      });
+      ECHO_IMPORT_FUNC = anyF ? fn : null;
+      try { recalcAll(); } catch(e){}
+      try { recalcKons(); } catch(e){}
+      try { recalcActive(); } catch(e){}
+      const bn = document.getElementById('echo_import_banner');
+      if(bn) bn.textContent = 'Zaimportowano: ' + plabel;
+      m.remove();
+    };
+  }
+
+  // ── Folder raportów (File System Access API) ───────────────────────
+  let ECHO_DIR = null, ECHO_POLL = null, ECHO_ALL = false;
+  function echoIdb(){ return new Promise((res,rej)=>{ const r = indexedDB.open('pedcard_echo',1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  async function echoIdbGet(){ try{ const db = await echoIdb(); return await new Promise(res => { const q = db.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }catch(e){ return null; } }
+  async function echoIdbSet(v){ try{ const db = await echoIdb(); db.transaction('h','readwrite').objectStore('h').put(v,'dir'); }catch(e){} }
+
+  async function echoOpenFolder(change){
+    if(window.pedcardNative){
+      try{
+        let dir = change ? null : await window.pedcardNative.getDir();
+        if(!dir) dir = await window.pedcardNative.pickFolder();
+        if(!dir) return;
+        ECHO_DIR = { native: dir, name: dir.split(/[\\/]/).filter(Boolean).pop() || dir };
+      }catch(e){ alert('Nie udało się otworzyć folderu: ' + (e && e.message)); return; }
+      echoShowList();
+      return;
+    }
+    if(!('showDirectoryPicker' in window)){
+      alert('Ta przeglądarka nie obsługuje wyboru folderu (w Brave włącz brave://flags/#file-system-access-api; albo użyj Chrome/Edge). Możesz też przeciągnąć plik CSV na stronę.');
+      return;
+    }
+    try{
+      if(!ECHO_DIR && !change) ECHO_DIR = await echoIdbGet();
+      if(ECHO_DIR && !change){
+        let p = await ECHO_DIR.queryPermission({mode:'read'});
+        if(p !== 'granted') p = await ECHO_DIR.requestPermission({mode:'read'});
+        if(p !== 'granted') ECHO_DIR = null;
+      }
+      if(!ECHO_DIR || change){
+        ECHO_DIR = await showDirectoryPicker({mode:'read'});
+        echoIdbSet(ECHO_DIR);
+      }
+    }catch(e){
+      if(e && e.name === 'AbortError') return;
+      alert('Nie udało się otworzyć folderu: ' + (e && e.message));
+      return;
+    }
+    echoShowList();
+  }
+
+  function echoAgeText(y,mo,d){
+    const now = new Date(); let mm = (now.getFullYear()-y)*12 + (now.getMonth()+1-mo);
+    if(now.getDate() < d) mm--;
+    if(mm < 0) return '';
+    if(mm < 24) return mm + ' mies.';
+    return Math.floor(mm/12) + ' l.';
+  }
+
+  async function echoScan(){
+    const out = [];
+    let entries;
+    if(ECHO_DIR.native){
+      const dir = ECHO_DIR.native;
+      const list = await window.pedcardNative.listCsv(dir);
+      entries = list.map(x => [x.name, { kind:'file', getFile: async () => ({ lastModified: x.mtime, text: () => window.pedcardNative.readFile(dir, x.name) }) }]);
+    } else entries = ECHO_DIR.entries();
+    for await (const [n,h] of entries){
+      if(h.kind !== 'file' || !/\.csv$/i.test(n)) continue;
+      const m = n.match(/^(\d+)_([^_]+)_([^_]+)_(\d{8})_(\d{14})\d{0,3}(?:_\d+)?\.csv$/i);
+      let t, label, dob = '', age = '';
+      if(m){
+        const T = m[5];
+        t = new Date(+T.slice(0,4), +T.slice(4,6)-1, +T.slice(6,8), +T.slice(8,10), +T.slice(10,12), +T.slice(12,14)).getTime();
+        label = m[2][0].toUpperCase() + '.' + m[3][0].toUpperCase() + '.';
+        dob = m[4].slice(0,4) + '-' + m[4].slice(4,6) + '-' + m[4].slice(6,8);
+        age = echoAgeText(+m[4].slice(0,4), +m[4].slice(4,6), +m[4].slice(6,8));
+      } else {
+        try{ t = (await h.getFile()).lastModified; }catch(e){ t = 0; }
+        label = '?';
+      }
+      out.push({h, t, label, dob, age});
+    }
+    out.sort((a,b) => b.t - a.t);
+    return out;
+  }
+
+  async function echoRefreshList(){
+    const body = document.getElementById('echo_list_body');
+    if(!body) return;
+    let items;
+    try{ items = await echoScan(); }catch(e){ body.textContent = 'Błąd odczytu folderu: ' + e.message; return; }
+    const cut = Date.now() - 24*3600*1000;
+    const shown = ECHO_ALL ? items : items.filter(x => x.t >= cut);
+    body.innerHTML = '';
+    if(!shown.length){ body.innerHTML = '<div style="color:#718096;font-size:.8rem;padding:.5rem 0;">Brak raportów' + (ECHO_ALL ? '' : ' z ostatnich 24 godzin') + '.</div>'; return; }
+    shown.forEach((x,i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const d = new Date(x.t);
+      const pad = v => String(v).padStart(2,'0');
+      b.style.cssText = 'display:block;width:100%;text-align:left;padding:.4rem .5rem;margin-bottom:.25rem;border:1.5px solid ' + (i===0 ? '#e00020' : '#feb2b2') + ';border-radius:6px;background:#fff;cursor:pointer;font-size:.85rem;';
+      b.innerHTML = '<b>' + x.label + '</b>' + (x.dob ? ' · ur. ' + x.dob + (x.age ? ' (' + x.age + ')' : '') : '') + ' · <span style="color:#718096">' + pad(d.getDate()) + '.' + pad(d.getMonth()+1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '</span>' + (i===0 ? ' <span style="color:#e00020;font-size:.7rem;font-weight:800;">NAJNOWSZY</span>' : '');
+      b.onclick = async () => {
+        try{
+          const txt = await (await x.h.getFile()).text();
+          echoCloseList();
+          echoShowImport(echoParseCSV(txt));
+        }catch(e){ alert('Nie udało się wczytać pliku: ' + e.message); }
+      };
+      body.appendChild(b);
+    });
+  }
+
+  function echoCloseList(){
+    if(ECHO_POLL){ clearInterval(ECHO_POLL); ECHO_POLL = null; }
+    const m = document.getElementById('echo_list_modal'); if(m) m.remove();
+  }
+
+  function echoShowList(){
+    echoCloseList();
+    const m = document.createElement('div');
+    m.id = 'echo_list_modal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:1rem;';
+    m.innerHTML = '<div style="background:#fff;border-radius:10px;padding:1rem 1.2rem;max-width:460px;width:100%;max-height:90vh;overflow:auto;font-family:\'Segoe UI\',sans-serif;">'
+      + '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Raporty echo z folderu</div>'
+      + '<div style="font-size:.72rem;color:#718096;margin-bottom:.5rem;">Folder: ' + (ECHO_DIR ? ECHO_DIR.name : '') + ' · lista odświeża się co 5 s. Widoczne tylko inicjały.</div>'
+      + '<label style="font-size:.78rem;display:block;margin-bottom:.5rem;"><input type="checkbox" id="echo_list_all"/> pokaż wszystkie (nie tylko ostatnie 24 h)</label>'
+      + '<div id="echo_list_body" style="margin-bottom:.6rem;">Wczytuję…</div>'
+      + '<div style="display:flex;gap:.5rem;justify-content:flex-end;"><button type="button" id="echo_list_change" style="padding:.3rem .8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;cursor:pointer;">Zmień folder</button><button type="button" id="echo_list_close" style="padding:.3rem .8rem;border:none;border-radius:6px;background:#e00020;color:#fff;font-weight:700;cursor:pointer;">Zamknij</button></div></div>';
+    document.body.appendChild(m);
+    document.getElementById('echo_list_all').checked = ECHO_ALL;
+    document.getElementById('echo_list_all').onchange = e => { ECHO_ALL = e.target.checked; echoRefreshList(); };
+    document.getElementById('echo_list_close').onclick = echoCloseList;
+    document.getElementById('echo_list_change').onclick = () => { echoCloseList(); echoOpenFolder(true); };
+    echoRefreshList();
+    ECHO_POLL = setInterval(echoRefreshList, 5000);
+  }
+
+  // przeciąganie pliku CSV na stronę
+  document.addEventListener('dragover', e => { if(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) e.preventDefault(); });
+  document.addEventListener('drop', e => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(!f || !/\.csv$/i.test(f.name)) return;
+    e.preventDefault();
+    const rd = new FileReader();
+    rd.onload = () => { try{ echoShowImport(echoParseCSV(String(rd.result))); }catch(err){ alert('Nie udało się odczytać raportu: ' + err.message); } };
+    rd.readAsText(f, 'utf-8');
+  });
 </script></body>
 </html>
