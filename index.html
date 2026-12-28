@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.38</title>
+  <title>PedCard Imperial v7.39</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2796,83 +2796,61 @@
 
   function resetEcho() {
     if(!confirm('Wyzerować wszystkie pola we wszystkich kartach?')) return;
+    clearPatientData();
+  }
 
-    // Globalna karta pacjenta
-    ['height','weight','pt_age','pt_dob','bp_sbp','bp_dbp'].forEach(id => {
-      const el = document.getElementById(id); if(el) el.value = '';
+  // Usuwa wszystkie dane dziecka ze wszystkich kart. Pola są czyszczone zbiorczo, nie z listy,
+  // żeby nowe pole nie zostało pominięte. Hasła i wybór pracy w karcie Płód zostają.
+  function clearPatientData() {
+    if(document.activeElement) document.activeElement.blur(); // pole opisu z kursorem nie jest przeliczane
+    document.querySelectorAll('.patient-card, .container').forEach(root => {
+      root.querySelectorAll('input[type=number], input[type=text], textarea').forEach(el => { el.value = ''; });
+      root.querySelectorAll('input[type=checkbox]').forEach(el => { el.checked = false; });
     });
-    const toggle = document.getElementById('sex_toggle');
-    const sexHidden = document.getElementById('sex');
-    if(toggle){ toggle.classList.remove('boy'); sexHidden.value = 'girl'; }
+    document.getElementById('pt_age').value = '';
+    document.getElementById('sex').value = 'girl';
+    document.getElementById('sex_toggle').classList.remove('boy');
     const ageDisp = document.getElementById('age_display');
-    const toggleAge = document.getElementById('toggle_age_display');
     if(ageDisp){ ageDisp.textContent = ''; ageDisp.style.display = 'none'; }
-    if(toggleAge) toggleAge.textContent = '';
-    // Sync k_sex
-    const kSex = document.getElementById('k_sex');
-    const kToggle = document.getElementById('k_sex_toggle');
-    if(kSex) kSex.value = 'girl';
-    if(kToggle) kToggle.classList.remove('boy');
+    document.getElementById('toggle_age_display').textContent = '';
 
-    // Echo
-    ['RVDD','IVSd','LVEDD','LVESD','LVPWd',
-     'mv_val','tv_val','av_val','pv_val','tapse_val',
-     'AoAnn','Sinus','STJ','AoAsc','TArch','Isthm','DistAo',
-     'PVAnn','MPA','RPA','LPA',
-     'CA_LMCA','CA_LAD','CA_Cx','CA_RCAprox','CA_RCAmed','CA_RCAdist'
-    ].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-    Object.keys(VARIANTS).forEach(k => { VARIANTS[k] = false; });
-    ['tvi','pfo','mvi','coro','ivc','struna','niepokoj','kolana'].forEach(k => {
-      const btn = document.getElementById('btn_' + k);
+    // Raport echo: EF i FAC trafiają do opisu poza polami
+    ECHO_IMPORT_FUNC = null;
+    document.getElementById('echo_import_banner').textContent = '';
+
+    // Przyciski wariantów opisu
+    const off = (state, prefix) => Object.keys(state).forEach(k => {
+      state[k] = false;
+      const btn = document.getElementById(prefix + k);
       if(btn){ btn.style.background='#fff'; btn.style.color='#742a2a'; btn.style.borderColor='#feb2b2'; }
     });
+    off(VARIANTS, 'btn_');
+    off(PHN_VARIANTS, 'phn_btn_');
+    off(KONS_VARIANTS, 'k_btn_');
+    off(KONS_EKG_BTNS, 'k_btn_');
 
     // Echo rozszerzone: wymiary, których nie ma w Konsultacji
     Object.keys(_extValues).forEach(k => { delete _extValues[k]; });
 
-    // Płód
-    resetFetal();
-
     // Konsultacja
-    ['k_RVDD','k_IVSd','k_LVEDD','k_LVESD','k_LVPWd',
-     'k_mv_val','k_tv_val','k_tv_pgmax','k_av_val','k_pv_val','k_pv_pgmax','k_tapse_val',
-     'k_AoAnn','k_Sinus','k_STJ','k_AoAsc','k_TArch','k_Isthm','k_DistAo','k_LAA','k_RAA',
-     'k_PVAnn','k_MPA','k_RPA','k_LPA',
-     'k_CA_LMCA','k_CA_LAD','k_CA_Cx','k_CA_RCAprox','k_CA_RCAmed','k_CA_RCAdist',
-     'k_hr','k_pq','k_qrs','k_rr','k_qt','k_phys_hr','k_birth_weight'
-    ].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-    Object.keys(KONS_VARIANTS).forEach(k => { KONS_VARIANTS[k] = false; });
-    ['tvi','pfo','mvi','coro','ivc','struna','niepokoj','kolana'].forEach(k => {
-      const btn = document.getElementById('k_btn_' + k);
-      if(btn){ btn.style.background='#fff'; btn.style.color='#742a2a'; btn.style.borderColor='#feb2b2'; }
-    });
+    resetKonsSections();
+    if(KONS_WYWIAD_POWOD) toggleKonsWywiadPowod(KONS_WYWIAD_POWOD);
+    setKonsWywiadTemplate('auto');
     setKonsAxis('posrednia');
     setKonsRhythm('zatokowy');
-    setKonsWywiadTemplate('auto');
-    // Reset boksików przewodzenia i Rr'
-    Object.keys(KONS_EKG_BTNS).forEach(k => { KONS_EKG_BTNS[k] = false; });
-    Object.keys(KONS_EKG_BTNS).forEach(k => {
-      const btn = document.getElementById('k_btn_' + k);
-      if(btn){ btn.style.background='#fff'; btn.style.color='#742a2a'; btn.style.borderColor='#feb2b2'; }
-    });
-    resetKonsSections();
 
-    // EKG — Holter i Spoczynkowe
-    document.querySelectorAll('.schwartz-cb').forEach(cb => cb.checked = false);
-    if(typeof recalcSchwartz === 'function') recalcSchwartz();
+    // Płód, cMR, EKG, Lab
+    resetFetal();
+    cmrReset();
+    recalcSchwartz();
+    recalcQTc();
+    const acm = document.getElementById('acm_result');
+    acm.style.background = '#f8fafc'; acm.style.borderColor = '#cbd5e1';
+    calcACM();
 
-    // Przelicz wszystko
-    recalcAll();
-    recalcPHN();
-    recalcKons();
-    recalcBP();
-    refreshEchoExt();
-
-    // Reset opisów
-    const notesBox = document.getElementById('echo_notes_box');
-    if(notesBox) notesBox.innerHTML = buildEchoDescription(null, 'girl');
-    const kNotesBox = document.getElementById('k_echo_notes_box');
-    if(kNotesBox) kNotesBox.innerHTML = buildKonsDescription(null, 'girl');
+    // Przelicz wszystko; pole opisu w karcie Echo może mieć ręczne zmiany, więc powstaje od nowa
+    recalcActive();
+    document.getElementById('echo_notes_box').innerHTML = buildEchoDescription(null, 'girl');
   }
 
   // ────────────────────────────────────────────────────────────────────
@@ -3929,7 +3907,7 @@
     const paParts = [];
     paParams.forEach(p => {
       const m = phnMeasure(p.id, p.id, p.unit);
-      if (m) paParts.push('<b>' + p.label + '</b> <i>' + m.val.toFixed(1) + ' mm (' + m.z.toFixed(2) + 'z)</i>');
+      if (m) paParts.push('<b>' + p.label + '</b> <i>' + m.val.toFixed(1) + ' mm' + (m.z === null ? '' : ' (' + m.z.toFixed(2) + 'z)') + '</i>');
     });
     if (paParts.length) {
       lines.push('');
@@ -5323,7 +5301,7 @@
     if(isNaN(age)){
       lbl.textContent='— wpisz wiek lub dat\u0119 urodzenia pacjenta';
       ['k_hr_z','k_pq_z','k_qrs_z','k_qtc_z'].forEach(clearZ);
-      const qe=document.getElementById('k_qtc_val');if(qe)qe.textContent='—'; return;
+      [['k_qtc_val','—'],['k_qt_info','—'],['k_rr_info','—']].forEach(([id,t])=>{const el=document.getElementById(id);if(el){el.textContent=t;el.style.color='';el.style.fontWeight='';}}); return;
     }
     const table=REKG_DATA[sex];
     let row=table[table.length-1];
@@ -5802,35 +5780,6 @@
     }
 
     return hrStr + ', ' + axisStr + ', ' + pqStr + ', ' + qrsStr + ', ' + qtStr + '. ' + summary + '.<br>';
-  }
-
-  function resetKons(){
-    if(!confirm('Wyzerować wszystkie pola w karcie Konsultacja?')) return;
-    ['k_RVDD','k_IVSd','k_LVEDD','k_LVESD','k_LVPWd',
-     'k_mv_val','k_tv_val','k_tv_pgmax','k_av_val','k_pv_val','k_pv_pgmax','k_tapse_val',
-     'k_AoAnn','k_Sinus','k_STJ','k_AoAsc','k_TArch','k_Isthm','k_DistAo','k_LAA','k_RAA',
-     'k_PVAnn','k_MPA','k_RPA','k_LPA',
-     'k_CA_LMCA','k_CA_LAD','k_CA_Cx','k_CA_RCAprox','k_CA_RCAmed','k_CA_RCAdist',
-     'k_hr','k_pq','k_qrs','k_rr','k_qt','k_phys_hr','k_birth_weight'
-    ].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-    // Reset wariantów opisu Konsultacji
-    Object.keys(KONS_VARIANTS).forEach(k => { KONS_VARIANTS[k] = false; });
-    ['tvi','pfo','mvi','coro','ivc','struna','niepokoj','kolana'].forEach(k => {
-      const btn = document.getElementById('k_btn_' + k);
-      if(btn){ btn.style.background='#fff'; btn.style.color='#742a2a'; btn.style.borderColor='#feb2b2'; }
-    });
-    setKonsAxis('posrednia');
-    setKonsRhythm('zatokowy');
-    // Reset powodu wizyty
-    KONS_WYWIAD_POWOD = null;
-    ['szmer','kolatanie','omdlenie'].forEach(k=>{
-      const btn=document.getElementById('k_wywiad_btn_'+k);
-      if(btn){btn.style.background='#fff';btn.style.color='#742a2a';}
-    });
-    // Reset opisu
-    const notesBox = document.getElementById('k_echo_notes_box');
-    if(notesBox) notesBox.innerHTML = buildKonsDescription(null, 'girl');
-    recalcKons();
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -7381,14 +7330,24 @@
       const val = x.str ? (x.v.slice(0,2)+'.'+x.v.slice(2,4)+'.'+x.v.slice(4)) : x.sex ? (x.v==='girl' ? 'dziewczynka' : 'chłopiec') : ((x.u === '%' || x.u==='kg') ? (Math.round(x.v*100)/100) : x.v);
       h += '<label style="display:flex;align-items:center;gap:.5rem;padding:.2rem 0;border-bottom:1px solid #fed7d7;font-size:.82rem;"><input type="checkbox" checked data-i="'+i+'"/><span style="flex:1">'+x.l+'</span><b>'+val+' '+x.u+'</b></label>';
     });
+    // Inny wiek niż na belce: prawdopodobnie raport następnego dziecka. Przy samym wieku (bez daty) różnica poniżej roku może być zaokrągleniem
+    const dobNow = document.getElementById('pt_dob').value.replace(/\D/g, ''), ageNow = getEffectiveAge();
+    const ageRep = dobRaw ? parseDobToYears(dobRaw.slice(0,2)+'.'+dobRaw.slice(2,4)+'.'+dobRaw.slice(4)) : NaN;
+    const ageDiff = Math.abs(ageRep - ageNow);
+    if(ageDiff > 0.002){
+      const other = dobNow.length === 8 || ageDiff >= 1;
+      h += '<label style="display:flex;align-items:center;gap:.5rem;margin-top:.7rem;padding:.45rem .6rem;border:1.5px solid #e00020;border-radius:6px;font-size:.82rem;font-weight:700;"><input type="checkbox" id="echo_imp_clear"' + (other ? ' checked' : '') + '/><span>Inny wiek niż na belce. Wyczyść wszystkie dane poprzedniego dziecka przed wpisaniem</span></label>';
+    }
     h += '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem;"><button type="button" id="echo_imp_cancel" style="padding:.3rem .8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;cursor:pointer;">Anuluj</button><button type="button" id="echo_imp_ok" style="padding:.3rem .8rem;border:none;border-radius:6px;background:#e00020;color:#fff;font-weight:700;cursor:pointer;">Wpisz do kalkulatora</button></div></div>';
     m.innerHTML = h;
     document.body.appendChild(m);
     document.getElementById('echo_imp_cancel').onclick = () => m.remove();
     document.getElementById('echo_imp_ok').onclick = () => {
       const fn = {a4c:null,a2c:null,bp:null,fac:null}; let anyF = false;
+      const clr = document.getElementById('echo_imp_clear');
+      if(clr && clr.checked) clearPatientData();
       const ageBefore = getEffectiveAge();
-      m.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      m.querySelectorAll('input[data-i]').forEach(cb => {
         if(!cb.checked) return;
         const x = items[+cb.dataset.i];
         if(x.f){ fn[x.f] = x.v; anyF = true; return; }
