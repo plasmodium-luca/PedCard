@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.34</title>
+  <title>PedCard Imperial v7.38</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -80,7 +80,7 @@
       position:sticky;
       top:0;
       z-index:50;
-      flex-wrap:nowrap;
+      flex-wrap:wrap;
       overflow-x:auto;
       gap:0.8rem;
     }
@@ -505,12 +505,12 @@
     </div>
   </div>
   <input type="hidden" id="pt_age" value=""/>
-  <div id="bp_fields_wrap" style="display:none;">
+  <div id="bp_fields_wrap" style="display:contents;">
   <div class="field">
     <label>SBP (mmHg)</label>
     <div style="display:flex;align-items:center;gap:0.35rem;">
       <input type="number" id="bp_sbp" step="1" min="40" max="200"
-             placeholder="—" oninput="recalcBP()" style="width:60px;"/>
+             placeholder="—" oninput="recalcBP();recalcKons()" style="width:60px;"/>
       <span id="bp_sbp_pct" style="font-size:0.75rem;font-weight:700;display:none;"></span>
     </div>
   </div>
@@ -518,7 +518,7 @@
     <label>DBP (mmHg)</label>
     <div style="display:flex;align-items:center;gap:0.35rem;">
       <input type="number" id="bp_dbp" step="1" min="20" max="150"
-             placeholder="—" oninput="recalcBP()" style="width:60px;"/>
+             placeholder="—" oninput="recalcBP();recalcKons()" style="width:60px;"/>
       <span id="bp_dbp_pct" style="font-size:0.75rem;font-weight:700;display:none;"></span>
     </div>
   </div>
@@ -1703,6 +1703,14 @@
           </a>
         </p>
 
+        <p>
+          Centyle ciśnienia tętniczego (3–18 lat, wg płci, wieku i wzrostu): liczone jak na jakicentyl.pl,
+          normy OLA i OLAF. Wzór odtworzony z wyników strony.<br/>
+          <a href="https://www.jakicentyl.pl/" target="_blank" rel="noopener noreferrer">
+            https://www.jakicentyl.pl/
+          </a>
+        </p>
+
         <p style="font-weight:700;color:#742a2a;margin-bottom:0;">Dodatkowe normy w zakładce Echo rozszerzone</p>
 
         <p>
@@ -1950,7 +1958,7 @@
     <!-- ════ KALKULATOR RR — LAB ════ -->
     <div class="calc-card" style="border:2px solid #0ea5e9;max-width:700px;margin-top:1rem;">
       <h2 style="color:#0369a1;">🩺 Kalkulator RR (Lab)</h2>
-      <div class="reference">OLA: Grajda 2016 (3–6 lat, model wielomianowy) · OLAF: Kułaga 2012 (7–18 lat, tabele wg wzrostu)</div>
+      <div class="reference">Normy OLA i OLAF, 3–18 lat, wg płci, wieku i wzrostu · liczone jak na jakicentyl.pl</div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.6rem;margin-top:0.8rem;align-items:end;">
         <div class="field">
@@ -1969,8 +1977,7 @@
       <div id="lab_bp_result" style="margin-top:0.8rem;"></div>
 
       <div style="font-size:0.68rem;color:#94a3b8;margin-top:0.5rem;">
-        OLA: model ln(BP) = α + Σβᵢzᵢ + Σβⱼ(age−4.5)ʲ &nbsp;·&nbsp;
-        OLAF: interpolacja tabelaryczna wg wieku i wzrostu
+        Centyl ≥90: ciśnienie wysokie prawidłowe · ≥95: nadciśnienie (jeśli potwierdzone w kolejnych pomiarach)
       </div>
     </div>
     <!-- ════ KONIEC KALKULATORA RR ════ -->
@@ -1995,6 +2002,9 @@
 </footer>
 
 <script>
+  // Centyl do wyświetlenia: pełna liczba. Oceny (kolory, progi) liczyć z wartości niezaokrąglonej.
+  function pctInt(p){ return p < 0.5 ? '<1' : p >= 99.5 ? '>99' : String(Math.round(p)); }
+
   function normalCDF(z){
     const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
     const sign=z<0?-1:1,x=Math.abs(z)/Math.sqrt(2);
@@ -2788,7 +2798,7 @@
     if(!confirm('Wyzerować wszystkie pola we wszystkich kartach?')) return;
 
     // Globalna karta pacjenta
-    ['height','weight','pt_age','pt_dob'].forEach(id => {
+    ['height','weight','pt_age','pt_dob','bp_sbp','bp_dbp'].forEach(id => {
       const el = document.getElementById(id); if(el) el.value = '';
     });
     const toggle = document.getElementById('sex_toggle');
@@ -2855,6 +2865,7 @@
     recalcAll();
     recalcPHN();
     recalcKons();
+    recalcBP();
     refreshEchoExt();
 
     // Reset opisów
@@ -3284,16 +3295,12 @@
       if (!el) return;
       const pct = (isNaN(val) || isNaN(age) || age <= 0 || age > 19.8) ? null : growthPct(kind, sexKey, age, val);
       if (pct === null || isNaN(pct)) { el.style.display='none'; el.textContent=''; return; }
-      let pStr;
-      if (pct < 0.1)        pStr = '<0.1c';
-      else if (pct > 99.9)  pStr = '>99.9c';
-      else                  pStr = pct.toFixed(1) + 'c';
       let color = '#276749';
       if (pct < 3 || pct > 97) color = '#e00020';
       else if (pct < 10 || pct > 90) color = '#b7791f';
       el.style.display = '';
       el.style.color = color;
-      el.textContent = pStr;
+      el.textContent = pctInt(pct) + 'c';
     }
     showPct(h, 'height', 'height_pct_display');
     showPct(w, 'weight', 'weight_pct_display');
@@ -4465,165 +4472,63 @@
   }
 
   // ── Lab: Kalkulator RR ──────────────────────────────────────────────
-  const OLAF_POLY = {
-    boy_sbp:  {b0:4.693788,b1:0.010865,b2:0.000732,b3:-0.000300,b4:-0.000321,b5:0.028070,b6:0.001795,b7:-0.000427,b8:-0.000062,s:0.086732,C:13},
-    boy_dbp:  {b0:4.122460,b1:0.008924,b2:-0.003771,b3:0.000401,b4:0.001684,b5:0.015747,b6:0.001785,b7:-0.000152,b8:-0.000047,s:0.113525,C:13},
-    girl_sbp: {b0:4.702865,b1:0.006780,b2:-0.001801,b3:-0.000124,b4:0.000171,b5:0.014407,b6:-0.002029,b7:-0.000171,b8:0.000024,s:0.087434,C:13},
-    girl_dbp: {b0:4.149802,b1:0.004375,b2:0.000186,b3:-0.000131,b4:-0.000277,b5:0.009559,b6:-0.000591,b7:-0.000067,b8:0.000007,s:0.103762,C:13},
+  // Centyle ciśnienia liczone tak jak na jakicentyl.pl (OLA i OLAF, 3–18 lat). Strona nie podaje wzoru,
+  // współczynniki odtworzono z jej wyników dla wymyślonych dzieci (grudzień 2026).
+  // Średnia = b0 + b1·z + … + b4·z⁴ + b5·a + … + b8·a⁴, a = wiek − 13, z = z-score wzrostu; ostatnia liczba to SD.
+  // SBP ma rozkład log-normalny, DBP normalny.
+  const BP_MODEL = {
+    boy_sbp:  [4.70818,0.0143729,0.00136221,-0.000106148,-0.000110101,0.0204172,4.63429e-06,-0.00010694,-9.77784e-06,0.0865368],
+    boy_dbp:  [63.2398,0.828449,0.0131325,-0.0254226,0.0131626,0.693761,0.0111939,0.00349805,3.42645e-05,7.3097],
+    girl_sbp: [4.70892,0.0110409,-0.000137723,-0.000203742,5.06705e-05,0.0116788,-0.0016491,-5.47055e-05,5.20752e-06,0.0873677],
+    girl_dbp: [64.4783,0.500152,-0.0456448,0.0173725,0.0113872,0.563492,-0.0466254,-0.000259335,0.000116721,7.17326]
   };
 
-  const LAB_OLA = {
-    boy_sbp:  {a:4.5386, b1:0.0105, b2:0.0034, b3:0.0008, b4:-0.0004, c1:0.0055, c2:0.0004, c3:0.0025, c4:0.0004, s:0.0776},
-    boy_dbp:  {a:4.0076, b1:0.0111, b2:0.0016, b3:0.0004, b4:-0.0001, c1:0.0031, c2:-0.0107, c3:0.0037, c4:0.0030, s:0.1148},
-    girl_sbp: {a:4.5452, b1:0.0106, b2:0.0022, b3:0.0005, b4:-0.0003, c1:0.0183, c2:0.0027, c3:-0.0035, c4:0.0004, s:0.0795},
-    girl_dbp: {a:4.0215, b1:0.0083, b2:-0.0014, b3:0.0007, b4:0.0000, c1:0.0192, c2:-0.0014, c3:-0.0030, c4:0.0008, s:0.1204},
-  };
-
-  // OLAF Table 2/3: [wiek, wzrost_cm, c50, c90, c95, c99]
-  const LAB_OLAF_SBP = {
-    boy: [
-      [7,116,98,109,113,119],[7,118,99,110,113,120],[7,120,99,111,114,121],[7,124,100,112,115,122],[7,127,101,112,116,123],[7,130,102,113,117,123],[7,131,102,113,117,124],
-      [8,121,99,110,113,120],[8,123,99,110,114,120],[8,126,100,111,114,121],[8,130,101,112,115,122],[8,133,101,113,116,123],[8,136,102,114,117,124],[8,138,102,114,117,124],
-      [9,126,100,112,115,122],[9,128,101,112,115,122],[9,131,102,113,116,123],[9,135,102,114,117,124],[9,139,103,115,118,125],[9,143,104,115,119,126],[9,145,104,116,119,126],
-      [10,130,102,113,117,123],[10,133,102,114,117,124],[10,136,103,115,118,125],[10,140,104,115,119,126],[10,144,105,116,120,127],[10,148,105,117,121,128],[10,150,106,117,121,128],
-      [11,135,103,114,118,125],[11,137,103,115,118,125],[11,141,104,116,119,126],[11,145,105,117,120,127],[11,150,106,117,121,128],[11,154,106,118,122,129],[11,156,107,119,122,129],
-      [12,140,104,116,119,126],[12,142,104,116,120,127],[12,147,105,117,120,127],[12,152,106,118,121,129],[12,157,107,119,122,129],[12,161,107,119,123,130],[12,164,108,120,124,131],
-      [13,146,107,119,123,130],[13,149,108,120,123,131],[13,154,109,121,124,132],[13,159,109,122,125,133],[13,165,110,123,126,134],[13,170,111,123,127,134],[13,172,111,124,128,135],
-      [14,154,111,125,129,137],[14,156,111,125,129,137],[14,161,111,125,129,138],[14,167,112,126,130,139],[14,172,113,127,131,140],[14,177,113,128,132,141],[14,180,114,128,132,141],
-      [15,160,114,129,133,142],[15,163,115,129,133,142],[15,167,115,129,134,142],[15,172,116,130,135,143],[15,177,117,131,136,144],[15,182,117,132,136,145],[15,185,118,132,137,146],
-      [16,164,117,131,136,144],[16,167,117,131,136,145],[16,171,117,132,136,145],[16,176,118,133,137,146],[16,180,119,134,138,147],[16,185,120,134,139,148],[16,187,120,135,139,148],
-      [17,167,117,132,136,145],[17,169,117,132,137,146],[17,173,118,133,137,146],[17,178,118,133,138,147],[17,182,119,134,139,148],[17,186,120,135,140,149],[17,188,120,136,140,149],
-      [18,168,118,133,137,146],[18,170,118,133,138,147],[18,174,119,134,138,147],[18,179,119,134,139,148],[18,183,120,135,140,149],[18,187,121,136,141,150],[18,189,121,137,141,150],
-    ],
-    girl: [
-      [7,114,99,111,115,122],[7,116,100,111,115,122],[7,119,100,112,116,123],[7,123,101,113,116,123],[7,126,101,113,116,123],[7,129,101,113,117,124],[7,131,101,113,117,124],
-      [8,120,100,111,115,122],[8,121,100,112,115,123],[8,125,101,112,116,123],[8,128,101,113,117,124],[8,132,101,114,117,124],[8,135,102,114,117,125],[8,137,102,114,118,125],
-      [9,125,101,113,117,124],[9,127,101,113,117,124],[9,130,102,114,118,125],[9,134,102,115,118,126],[9,138,103,115,119,126],[9,142,103,115,119,126],[9,144,103,115,119,126],
-      [10,129,103,115,119,126],[10,132,103,115,119,126],[10,136,104,116,120,127],[10,140,104,117,120,128],[10,144,105,117,121,128],[10,148,105,117,121,129],[10,150,105,117,121,129],
-      [11,135,105,117,121,129],[11,137,105,118,121,129],[11,142,106,118,122,130],[11,146,106,119,123,130],[11,151,107,119,123,131],[11,155,107,120,124,131],[11,157,107,120,124,131],
-      [12,142,107,120,123,131],[12,145,107,120,124,131],[12,149,108,121,125,132],[12,153,108,121,125,133],[12,158,109,122,126,133],[12,162,109,122,126,134],[12,164,109,122,126,134],
-      [13,148,109,122,125,133],[13,150,109,122,126,134],[13,154,110,123,127,134],[13,159,110,123,127,135],[13,163,111,124,128,136],[13,167,111,124,128,136],[13,169,111,124,128,136],
-      [14,152,110,123,127,135],[14,154,110,123,127,135],[14,158,111,124,128,136],[14,162,112,125,129,137],[14,166,112,125,129,137],[14,170,112,126,130,138],[14,172,112,126,130,138],
-      [15,154,111,124,128,136],[15,156,111,124,128,136],[15,160,112,125,129,137],[15,164,112,126,130,138],[15,168,113,126,130,138],[15,171,113,127,131,139],[15,174,113,127,131,139],
-      [16,154,111,124,128,136],[16,157,112,125,129,137],[16,160,112,125,130,137],[16,164,113,126,130,138],[16,168,113,127,131,139],[16,172,113,127,131,139],[16,174,114,127,131,139],
-      [17,155,111,124,128,136],[17,157,111,125,129,136],[17,161,112,125,129,137],[17,165,113,126,130,138],[17,169,113,126,130,138],[17,172,113,127,131,139],[17,175,113,127,131,139],
-      [18,155,110,123,127,135],[18,157,111,124,128,136],[18,161,111,125,129,136],[18,165,112,125,129,137],[18,169,112,126,130,138],[18,173,113,126,130,138],[18,175,113,126,130,138],
-    ]
-  };
-  const LAB_OLAF_DBP = {
-    boy: [
-      [7,116,58,67,70,75],[7,118,58,67,70,75],[7,120,58,67,70,75],[7,124,58,68,70,75],[7,127,59,68,71,76],[7,130,59,68,71,76],[7,131,59,68,71,76],
-      [8,121,58,67,70,75],[8,123,58,67,70,75],[8,126,58,68,70,75],[8,130,59,68,71,75],[8,133,59,68,71,76],[8,136,59,69,71,76],[8,138,59,69,71,76],
-      [9,126,59,68,71,76],[9,128,59,68,71,76],[9,131,59,69,71,76],[9,135,60,69,72,77],[9,139,60,69,72,77],[9,143,60,70,72,77],[9,145,60,70,72,77],
-      [10,130,60,69,72,77],[10,133,60,69,72,77],[10,136,60,70,72,77],[10,140,61,70,72,77],[10,144,61,70,73,78],[10,148,61,70,73,78],[10,150,61,71,73,78],
-      [11,135,60,69,72,77],[11,137,60,69,72,77],[11,141,60,70,72,77],[11,145,61,70,73,78],[11,150,61,70,73,78],[11,154,61,71,73,78],[11,156,62,71,73,78],
-      [12,140,60,69,72,77],[12,142,60,70,72,77],[12,147,61,70,73,77],[12,152,61,70,73,78],[12,157,61,71,73,78],[12,161,62,71,73,78],[12,164,62,71,74,79],
-      [13,146,61,71,73,78],[13,149,62,71,74,78],[13,154,62,71,74,79],[13,159,62,71,74,79],[13,165,62,72,74,79],[13,170,63,72,75,80],[13,172,63,72,75,80],
-      [14,154,61,71,74,81],[14,156,61,71,74,81],[14,161,61,72,75,81],[14,167,62,72,76,82],[14,172,62,73,76,83],[14,177,63,74,77,84],[14,180,63,74,77,84],
-      [15,160,62,73,76,83],[15,163,62,73,76,83],[15,167,63,73,77,83],[15,172,63,74,78,84],[15,177,64,75,78,85],[15,182,64,75,79,86],[15,185,65,76,79,86],
-      [16,164,64,74,78,85],[16,167,64,74,78,85],[16,171,64,75,78,85],[16,176,65,76,79,86],[16,180,65,76,80,87],[16,185,66,77,80,88],[16,187,66,77,81,88],
-      [17,167,64,75,78,85],[17,169,64,75,78,85],[17,173,64,75,79,86],[17,178,65,76,80,87],[17,182,66,77,81,88],[17,186,66,78,81,88],[17,188,66,78,81,88],
-      [18,168,65,76,79,86],[18,170,65,76,79,86],[18,174,65,76,80,86],[18,179,66,77,80,87],[18,183,66,78,81,88],[18,187,67,78,82,89],[18,189,67,78,82,89],
-    ],
-    girl: [
-      [7,114,59,68,71,76],[7,116,59,68,71,76],[7,119,59,69,71,76],[7,123,59,69,71,76],[7,126,60,69,72,77],[7,129,60,69,72,77],[7,131,60,69,72,77],
-      [8,120,59,69,71,76],[8,121,59,69,71,76],[8,125,60,69,72,77],[8,128,60,69,72,77],[8,132,60,69,72,77],[8,135,60,69,72,77],[8,137,60,70,72,77],
-      [9,125,60,69,72,77],[9,127,60,69,72,77],[9,130,60,70,72,77],[9,134,60,70,72,77],[9,138,61,70,73,78],[9,142,61,70,73,78],[9,144,61,70,73,78],
-      [10,129,61,70,73,77],[10,132,61,70,73,78],[10,136,61,70,73,78],[10,140,61,70,73,78],[10,144,61,71,73,78],[10,148,61,71,73,78],[10,150,61,71,73,78],
-      [11,135,61,71,73,78],[11,137,61,71,73,78],[11,142,62,71,74,79],[11,146,62,71,74,79],[11,151,62,71,74,79],[11,155,62,72,74,79],[11,157,62,72,74,79],
-      [12,142,62,71,74,79],[12,145,62,72,74,79],[12,149,62,72,74,79],[12,153,63,72,75,80],[12,158,63,72,75,80],[12,162,63,72,75,80],[12,164,63,72,75,80],
-      [13,148,63,72,75,80],[13,150,63,72,75,80],[13,154,63,73,75,80],[13,159,63,73,75,80],[13,163,64,73,76,81],[13,167,64,73,76,81],[13,169,64,73,76,81],
-      [14,152,63,73,75,80],[14,154,64,73,76,81],[14,158,64,73,76,81],[14,162,64,73,76,81],[14,166,64,74,76,81],[14,170,64,74,76,81],[14,172,64,74,76,81],
-      [15,154,64,73,76,81],[15,156,64,73,76,81],[15,160,64,74,76,81],[15,164,65,74,77,82],[15,168,65,74,77,82],[15,171,65,74,77,82],[15,174,65,74,77,82],
-      [16,154,64,74,76,81],[16,157,65,74,77,82],[16,160,65,74,77,82],[16,164,65,74,77,82],[16,168,65,74,77,82],[16,172,65,75,77,82],[16,174,65,75,77,82],
-      [17,155,65,74,77,82],[17,157,65,74,77,82],[17,161,65,74,77,82],[17,165,65,75,77,82],[17,169,65,75,78,82],[17,172,66,75,78,83],[17,175,66,75,78,83],
-      [18,155,65,74,77,82],[18,157,65,74,77,82],[18,161,65,75,77,82],[18,165,65,75,77,82],[18,169,66,75,78,83],[18,173,66,75,78,83],[18,175,66,75,78,83],
-    ]
-  };
-
-  function labOlafInterp(table, sex, age, height) {
-    const rows = table[sex];
-    const ages = [...new Set(rows.map(r=>r[0]))].sort((a,b)=>a-b);
-    const clampAge = Math.max(ages[0], Math.min(ages[ages.length-1], age));
-    let a0=ages[0], a1=ages[0];
-    for(let i=0;i<ages.length-1;i++){if(ages[i]<=clampAge&&clampAge<=ages[i+1]){a0=ages[i];a1=ages[i+1];break;}}
-    function interpAtAge(targetAge){
-      const ar = rows.filter(r=>r[0]===targetAge);
-      if(!ar.length) return null;
-      const clampH = Math.max(ar[0][1], Math.min(ar[ar.length-1][1], height));
-      let r0=ar[0], r1=ar[0];
-      for(let i=0;i<ar.length-1;i++){if(ar[i][1]<=clampH&&clampH<=ar[i+1][1]){r0=ar[i];r1=ar[i+1];break;}}
-      const t = r1[1]>r0[1]?(clampH-r0[1])/(r1[1]-r0[1]):0;
-      return [1,2,3,4,5].map(i=>r0[i]+t*(r1[i]-r0[i]));
-    }
-    const v0=interpAtAge(a0), v1=interpAtAge(a1);
-    if(!v0||!v1) return null;
-    const tAge = a1>a0?(clampAge-a0)/(a1-a0):0;
-    return v0.map((x,i)=>x+tAge*(v1[i]-x));
+  // z-score wzrostu z najbliższego wiersza norm: OLA co pół roku (3–6 lat), OLAF co rok (7–18 lat)
+  function bpHeightZ(sex, age, height) {
+    const rows = LMS_HEIGHT_OLA[sex].concat(LMS_HEIGHT[sex].filter(r => r[0] >= 7 && Number.isInteger(r[0])));
+    const row = rows.reduce((best, r) => Math.abs(r[0] - age) < Math.abs(best[0] - age) - 1e-9 ? r : best);
+    return (Math.pow(height / row[2], row[1]) - 1) / (row[1] * row[3]);
   }
 
+  // Średnia i progi (mmHg) dla z-score wzrostu z; type: 'sbp' lub 'dbp', wiek w latach (3–18)
+  function bpNorm(type, sex, age, z) {
+    const c = BP_MODEL[sex + '_' + type], a = age - 13, log = type === 'sbp', sd = c[9];
+    const mean = c[0] + c[1]*z + c[2]*z**2 + c[3]*z**3 + c[4]*z**4 + c[5]*a + c[6]*a**2 + c[7]*a**3 + c[8]*a**4;
+    const at = q => Math.round(log ? Math.exp(mean + q * sd) : mean + q * sd);
+    return { mean, sd, log, p50: at(0), p90: at(1.28155), p95: at(1.64485), p99: at(2.32635) };
+  }
+
+  // Zwraca {pct, z, p50, p90, p95, p99} albo null; wzrost w cm
+  function bpCentile(type, sex, age, height, val) {
+    if (!(val > 0) || !(height > 0) || !(age >= 3 && age <= 18)) return null;
+    const z = bpHeightZ(sex, age, height), n = bpNorm(type, sex, age, z);
+    return { pct: normCDF(((n.log ? Math.log(val) : val) - n.mean) / n.sd) * 100, z, p50: n.p50, p90: n.p90, p95: n.p95, p99: n.p99 };
+  }
+
+  function bpPctText(pct) { return pctInt(pct) + 'c'; }
+  function bpPctColor(pct) { return pct >= 95 ? '#e00020' : pct >= 90 ? '#b7791f' : '#276749'; }
+
   function calcLabBP(){
+    const el = document.getElementById('lab_bp_result');
+    if(!el) return;
     const sbpVal = parseFloat(document.getElementById('lab_sbp').value);
     const dbpVal = parseFloat(document.getElementById('lab_dbp').value);
     const age    = getEffectiveAge();
-    const sex    = (document.getElementById('sex')||{}).value||'girl';
+    const sex    = (document.getElementById('sex')||{}).value === 'boy' ? 'boy' : 'girl';
     const height = parseFloat((document.getElementById('height')||{}).value);
-    const el     = document.getElementById('lab_bp_result');
     if((!sbpVal && !dbpVal) || isNaN(age) || age<3 || age>18){
       el.innerHTML = '<span style="font-size:0.8rem;color:#94a3b8;">Wprowadź wartości ciśnienia · wiek 3–18 lat</span>';
       return;
     }
-    const sKey = sex==='boy'?'boy':'girl';
-    function bpColor(pct){ return pct>=95?'#e00020':pct>=90?'#ff4a0f':'#276749'; }
-    function rangeColor(r){ return r==='>99c'||r==='95–99c'?'#e00020':r==='90–95c'?'#ff4a0f':'#276749'; }
-    let html='', src='';
-    if(age < 7){
-      const zHt = isNaN(height) ? 0 : getHeightZscore(height, age, sKey);
-      const a = age - 4.5;
-      function calcOLA(c, val){
-        if(isNaN(val)||val<=0) return null;
-        const lnMu = c.a + c.b1*zHt + c.b2*zHt**2 + c.b3*zHt**3 + c.b4*zHt**4
-                        + c.c1*a + c.c2*a**2 + c.c3*a**3 + c.c4*a**4;
-        const pct = normCDF((Math.log(val)-lnMu)/c.s)*100;
-        return {
-          pct: Math.min(99.9,Math.max(0.1,pct)),
-          p50: Math.round(Math.exp(lnMu)),
-          p90: Math.round(Math.exp(lnMu+1.28155*c.s)),
-          p95: Math.round(Math.exp(lnMu+1.64485*c.s)),
-          p99: Math.round(Math.exp(lnMu+2.32635*c.s))
-        };
-      }
-      const sr=calcOLA(LAB_OLA[sKey+'_sbp'],sbpVal);
-      const dr=calcOLA(LAB_OLA[sKey+'_dbp'],dbpVal);
-      src = `OLA · model wielomianowy · z-score wzrostu: ${isNaN(height)?'brak':getHeightZscore(height,age,sKey).toFixed(2)}`;
-      if(sr) html+=`SBP: <b>${sbpVal}</b> mmHg → <b style="color:${bpColor(sr.pct)}">${sr.pct.toFixed(1)}c</b> <span style="color:#94a3b8;font-size:0.7em;">p50=${sr.p50} p90=${sr.p90} p95=${sr.p95} p99=${sr.p99}</span><br>`;
-      if(dr) html+=`DBP: <b>${dbpVal}</b> mmHg → <b style="color:${bpColor(dr.pct)}">${dr.pct.toFixed(1)}c</b> <span style="color:#94a3b8;font-size:0.7em;">p50=${dr.p50} p90=${dr.p90} p95=${dr.p95} p99=${dr.p99}</span><br>`;
-      el.innerHTML=`<div style="font-size:0.82rem;line-height:2;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:0.6rem 0.8rem;">${html}<div style="font-size:0.68rem;color:#64748b;">📐 ${src}</div></div>`;
-    } else {
-      if(isNaN(height)){el.innerHTML='<span style="color:#ff4a0f;font-size:0.8rem;">⚠️ Wpisz wzrost w belce pacjenta — wymagany dla OLAF</span>';return;}
-      // Model wielomianowy OLAF (koeficjenty wyliczone numerycznie z tabel Kułaga 2012)
-      const zHt = getHeightZscore(height, age, sKey);
-      function calcOLAFpoly(c, val){
-        if(isNaN(val)||val<=0) return null;
-        const a = age - c.C;
-        const lnMu = c.b0 + c.b1*zHt + c.b2*zHt**2 + c.b3*zHt**3 + c.b4*zHt**4
-                         + c.b5*a + c.b6*a**2 + c.b7*a**3 + c.b8*a**4;
-        const pct = normCDF((Math.log(val)-lnMu)/c.s)*100;
-        return {
-          pct: Math.min(99.9,Math.max(0.1,pct)),
-          p50: Math.round(Math.exp(lnMu)),
-          p90: Math.round(Math.exp(lnMu+1.28155*c.s)),
-          p95: Math.round(Math.exp(lnMu+1.64485*c.s)),
-          p99: Math.round(Math.exp(lnMu+2.32635*c.s))
-        };
-      }
-      const sr=calcOLAFpoly(OLAF_POLY[sKey+'_sbp'],sbpVal);
-      const dr=calcOLAFpoly(OLAF_POLY[sKey+'_dbp'],dbpVal);
-      src=`OLAF · model wielomianowy (regresja z tabel) · z-score wzrostu: ${zHt.toFixed(2)}`;
-      if(sr) html+=`SBP: <b>${sbpVal}</b> mmHg → <b style="color:${bpColor(sr.pct)}">${sr.pct.toFixed(1)}c</b> <span style="color:#94a3b8;font-size:0.7em;">p50=${sr.p50} p90=${sr.p90} p95=${sr.p95} p99=${sr.p99}</span><br>`;
-      if(dr) html+=`DBP: <b>${dbpVal}</b> mmHg → <b style="color:${bpColor(dr.pct)}">${dr.pct.toFixed(1)}c</b> <span style="color:#94a3b8;font-size:0.7em;">p50=${dr.p50} p90=${dr.p90} p95=${dr.p95} p99=${dr.p99}</span><br>`;
-      el.innerHTML=`<div style="font-size:0.82rem;line-height:2;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:0.6rem 0.8rem;">${html}<div style="font-size:0.68rem;color:#64748b;">📊 ${src}</div></div>`;
+    if(!(height > 0)){
+      el.innerHTML = '<span style="color:#ff4a0f;font-size:0.8rem;">⚠️ Wpisz wzrost w belce pacjenta</span>';
+      return;
     }
+    const line = (name, type, val) => {
+      const r = bpCentile(type, sex, age, height, val);
+      return r ? `${name}: <b>${val}</b> mmHg → <b style="color:${bpPctColor(r.pct)}">${bpPctText(r.pct)}</b> <span style="color:#94a3b8;font-size:0.7em;">p50=${r.p50} p90=${r.p90} p95=${r.p95} p99=${r.p99}</span><br>` : '';
+    };
+    el.innerHTML = `<div style="font-size:0.82rem;line-height:2;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:0.6rem 0.8rem;">${line('SBP','sbp',sbpVal)}${line('DBP','dbp',dbpVal)}<div style="font-size:0.68rem;color:#64748b;">z-score wzrostu: ${bpHeightZ(sex, age, height).toFixed(2)}</div></div>`;
   }
 
   function calcACM() {
@@ -4763,7 +4668,7 @@
       document.getElementById(normId).textContent = p5.toFixed(0) + '–' + p95.toFixed(0);
       const pct = valueToPercent(val, p5, p50, p95);
       const pctEl = document.getElementById(pctId);
-      pctEl.textContent = pct === null ? '—' : pct.toFixed(0);
+      pctEl.textContent = pct === null ? '—' : pctInt(pct);
       if (pct !== null) {
         if (pct < 5 || pct > 95)  { pctEl.className = 'result-cell error'; }
         else if (pct < 10 || pct > 90) { pctEl.className = 'result-cell warning'; }
@@ -4782,14 +4687,12 @@
     notesBox.innerHTML = buildEchoDescription(null, 'girl');
     // Generuj opis echo w konsultacji przy starcie
     recalcKons();
-    // Pokaż zakładkę Lab i pola BP jeśli ?lab=1 w URL
+    // Pokaż ukryte zakładki, jeśli ?lab=1 w URL
     if(new URLSearchParams(window.location.search).get('lab') === '1'){
       ['tab-btn-lab','tab-btn-echo','tab-btn-echophn','tab-btn-echoext'].forEach(id=>{
         const btn = document.getElementById(id);
         if(btn) btn.style.display = '';
       });
-      const bpWrap = document.getElementById('bp_fields_wrap');
-      if(bpWrap) bpWrap.style.display = 'contents';
     }
   });
 
@@ -5043,139 +4946,26 @@
   }
 
   // Aktualizuje textarea sekcji jeśli nie była ręcznie edytowana
-  // ── Centyle ciśnienia tętniczego ──────────────────────────────────────
-  // OLA (Grajda 2016) — model wielomianowy dla 3-6 lat (lnBP ~ age + z_height)
-  // OLAF (Kułaga 2012) — interpolacja tabelaryczna dla 7-18 lat (wg mediany wzrostu)
-  // LMS wzrostu: Kułaga 2011 (7-18 lat) + OLA Table 2 (3-6 lat)
-
-  const HEIGHT_LMS = {
-    girl: { 7:[1,123.0195,0.0419],8:[1,129.3683,0.0440],9:[1,135.2446,0.0457],10:[1,140.7839,0.0471],11:[1,147.1313,0.0472],12:[1,153.8132,0.0444],13:[1,159.0773,0.0406],14:[1,162.2376,0.0380],15:[1,163.7435,0.0368],16:[1,164.3511,0.0363],17:[1,164.7437,0.0360],18:[1,165.0598,0.0358] },
-    boy:  { 7:[1,124.5763,0.0407],8:[1,130.5084,0.0422],9:[1,136.2700,0.0441],10:[1,141.4685,0.0457],11:[1,146.7490,0.0473],12:[1,152.9406,0.0499],13:[1,160.2044,0.0511],14:[1,167.2116,0.0481],15:[1,172.4996,0.0430],16:[1,175.7266,0.0392],17:[1,177.6036,0.0370],18:[1,178.6756,0.0357] }
-  };
-  // OLA: mediana wzrostu dla 3-6 lat (Grajda Table 2): [M_cm, S_cv]
-  const HEIGHT_PRESCHOOL = {
-    girl: { 3:[97.0,0.044],4:[103.6,0.043],5:[110.5,0.045],6:[116.9,0.046] },
-    boy:  { 3:[98.3,0.044],4:[105.1,0.044],5:[111.8,0.044],6:[118.3,0.046] }
-  };
-
-  function getHeightZscore(h, age, sex) {
-    if(!h||isNaN(h)||h<=0) return 0;
-    const s = sex==='boy'?'boy':'girl';
-    if(age>=7&&age<=18){
-      const ages=[7,8,9,10,11,12,13,14,15,16,17,18];
-      let L,M,S;
-      if(age<=7){[L,M,S]=HEIGHT_LMS[s][7];}
-      else if(age>=18){[L,M,S]=HEIGHT_LMS[s][18];}
-      else{
-        const a0=Math.floor(age),a1=a0+1,t=age-a0;
-        const[L0,M0,S0]=HEIGHT_LMS[s][a0]||HEIGHT_LMS[s][7];
-        const[L1,M1,S1]=HEIGHT_LMS[s][a1]||HEIGHT_LMS[s][18];
-        L=L0+t*(L1-L0);M=M0+t*(M1-M0);S=S0+t*(S1-S0);
-      }
-      return (h/M-1)/S;
-    } else if(age>=3&&age<7){
-      const tbl=HEIGHT_PRESCHOOL[s];
-      const a0=Math.min(6,Math.max(3,Math.floor(age))),a1=Math.min(6,a0+1),t=age-a0;
-      const[M0,S0]=tbl[a0]||tbl[3],[M1,S1]=tbl[a1]||tbl[6];
-      return (h/(M0+t*(M1-M0))-1)/(S0+t*(S1-S0));
-    }
-    return 0;
-  }
-
-  // Koeficjenty wielomianowe lnBP — Grajda 2016 Table 3 (centrum age=4.5)
-  const POLY_OLA = {
-    girl_sbp:{int:4.5452,z:0.0106,z2:0.0022,z3:0.0005,z4:-0.0003,a:0.0183,a2:0.0027,a3:-0.0035,a4:0.0004,s:0.0795},
-    girl_dbp:{int:4.0215,z:0.0083,z2:-0.0014,z3:0.0007,z4:0.0000,a:0.0192,a2:-0.0014,a3:-0.0030,a4:0.0008,s:0.1204},
-    boy_sbp: {int:4.5386,z:0.0105,z2:0.0034,z3:0.0008,z4:-0.0004,a:0.0055,a2:0.0004,a3:0.0025,a4:0.0004,s:0.0776},
-    boy_dbp: {int:4.0076,z:0.0111,z2:0.0016,z3:0.0004,z4:-0.0001,a:0.0031,a2:-0.0107,a3:0.0037,a4:0.0030,s:0.1148}
-  };
-
-  // Tabele percentylowe OLAF Kułaga 2012 Table 2/3 wg mediany wzrostu
-  // Format: wiek → [c50, c90, c95, c99]
-  const OLAF_SBP = {
-    boy:  {7:[101,112,116,123],8:[102,113,116,123],9:[103,114,118,125],10:[104,115,119,126],11:[105,117,120,127],12:[106,118,121,129],13:[109,122,125,133],14:[112,126,130,139],15:[116,130,135,143],16:[118,133,137,146],17:[118,133,138,147],18:[119,134,139,148]},
-    girl: {7:[101,113,116,123],8:[101,113,117,124],9:[102,115,118,126],10:[104,117,120,128],11:[106,119,123,130],12:[108,121,125,132],13:[110,123,127,135],14:[112,125,129,137],15:[112,126,130,138],16:[113,126,130,138],17:[113,127,131,139],18:[112,126,130,138]}
-  };
-  const OLAF_DBP = {
-    boy:  {7:[59,68,71,76],8:[59,68,71,75],9:[60,69,72,77],10:[61,70,72,77],11:[61,70,73,78],12:[61,70,73,78],13:[62,71,74,79],14:[62,72,76,82],15:[63,74,78,84],16:[64,75,78,85],17:[64,75,79,86],18:[65,76,79,86]},
-    girl: {7:[60,69,71,76],8:[60,69,72,77],9:[60,70,72,77],10:[61,70,73,78],11:[62,71,74,79],12:[63,72,75,80],13:[63,73,75,80],14:[64,73,76,81],15:[65,74,77,82],16:[65,74,77,82],17:[66,75,78,83],18:[66,75,78,83]}
-  };
-
   function normCDF(z){
     const t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2);
     const p=d*t*(0.3193815+t*(-0.3565638+t*(1.7814779+t*(-1.8212560+t*1.3302744))));
     return z>=0?1-p:p;
   }
 
-  function interpPct(val,c50,c90,c95,c99){
-    let z;
-    const sd50_90=(c90-c50)/1.2816;
-    if(val<=c90){ z=sd50_90>0?(val-c50)/sd50_90:0; }
-    else if(val<=c95){ const t=(val-c90)/(c95-c90); z=1.2816+t*(1.6449-1.2816); }
-    else if(val<=c99){ const t=(val-c95)/(c99-c95); z=1.6449+t*(2.3263-1.6449); }
-    else{ const sd=(c99-c95)/(2.3263-1.6449); z=2.3263+(sd>0?(val-c99)/sd:0); }
-    return normCDF(z)*100;
-  }
-
-  function getBPCentileExact(val, type, sex, ageYears, heightCm){
-    if(isNaN(val)||isNaN(ageYears)||ageYears<3||ageYears>18) return null;
-    const s=sex==='boy'?'boy':'girl';
-    let c50, c90, c95, c99;
-
-    if(ageYears<7){
-      // OLA: użyj modelu wielomianowego do wyznaczenia progów centylowych
-      const key=s+'_'+type;
-      const c=POLY_OLA[key]; if(!c) return null;
-      const zHt=getHeightZscore(heightCm,ageYears,s);
-      const a=ageYears-4.5;
-      const lnMu=c.int+c.z*zHt+c.z2*zHt**2+c.z3*zHt**3+c.z4*zHt**4+c.a*a+c.a2*a**2+c.a3*a**3+c.a4*a**4;
-      const mu=Math.exp(lnMu);
-      // Oblicz progi centylowe z modelu
-      c50=Math.round(mu);
-      c90=Math.round(Math.exp(lnMu+1.2816*c.s));
-      c95=Math.round(Math.exp(lnMu+1.6449*c.s));
-      c99=Math.round(Math.exp(lnMu+2.3263*c.s));
-    } else {
-      const tbl=type==='sbp'?OLAF_SBP[s]:OLAF_DBP[s];
-      if(!tbl) return null;
-      const ages=Object.keys(tbl).map(Number).sort((a,b)=>a-b);
-      const age=Math.max(ages[0],Math.min(ages[ages.length-1],ageYears));
-      let a0=ages[0],a1=ages[0];
-      for(let i=0;i<ages.length-1;i++){if(ages[i]<=age&&age<=ages[i+1]){a0=ages[i];a1=ages[i+1];break;}}
-      const t=a1>a0?(age-a0)/(a1-a0):0;
-      const v0=tbl[a0],v1=tbl[a1];
-      c50=v0[0]+t*(v1[0]-v0[0]);
-      c90=v0[1]+t*(v1[1]-v0[1]);
-      c95=v0[2]+t*(v1[2]-v0[2]);
-      c99=v0[3]+t*(v1[3]-v0[3]);
-    }
-
-    // Przypisz przedział centylowy
-    let label, color;
-    if(val < c50)       { label='<50c';    color='#276749'; }
-    else if(val < c90)  { label='50–90c';  color='#276749'; }
-    else if(val < c95)  { label='90–95c';  color='#b7791f'; }
-    else if(val < c99)  { label='95–99c';  color='#e00020'; }
-    else                { label='>99c';    color='#e00020'; }
-
-    return {pct: label, color};
-  }
-
   function recalcBP(){
-    const sbp=parseFloat((document.getElementById('bp_sbp')||{}).value);
-    const dbp=parseFloat((document.getElementById('bp_dbp')||{}).value);
-    const sex=(document.getElementById('sex')||{}).value||'girl';
+    const sex=(document.getElementById('sex')||{}).value==='boy'?'boy':'girl';
     const age=getEffectiveAge();
     const ht=parseFloat((document.getElementById('height')||{}).value);
-    function show(val,type,elId){
-      const el=document.getElementById(elId);if(!el)return;
-      if(isNaN(val)||isNaN(age)||age<3){el.style.display='none';return;}
-      const r=getBPCentileExact(val,type,sex,age,isNaN(ht)?null:ht);
-      if(!r){el.style.display='none';return;}
-      el.style.display='';el.style.color=r.color;el.textContent=r.pct;
-    }
-    show(sbp,'sbp','bp_sbp_pct');
-    show(dbp,'dbp','bp_dbp_pct');
+    ['sbp','dbp'].forEach(type=>{
+      const el=document.getElementById('bp_'+type+'_pct');if(!el)return;
+      const val=parseFloat((document.getElementById('bp_'+type)||{}).value);
+      if(!(val>0)||!(age>=3&&age<=18)){el.style.display='none';el.textContent='';return;}
+      const r=bpCentile(type,sex,age,ht,val);
+      el.style.display='';
+      el.style.color=r?bpPctColor(r.pct):'#94a3b8';
+      el.textContent=r?bpPctText(r.pct):'wpisz wzrost';
+    });
+    calcLabBP();
   }
 
   function autoResize(el){
@@ -5236,9 +5026,9 @@
       else bpVal = '—/'+dbpVal;
       let bpPct = '';
       if(!isNaN(bpAge) && bpAge>=3){
-        const sbpR = !isNaN(sbpVal) ? getBPCentileExact(sbpVal, 'sbp', sexKey, bpAge, null) : null;
-        const dbpR = !isNaN(dbpVal) ? getBPCentileExact(dbpVal, 'dbp', sexKey, bpAge, null) : null;
-        if(sbpR || dbpR) bpPct = ' '+(sbpR?sbpR.pct:'—')+'/'+(dbpR?dbpR.pct:'—');
+        const sbpR = !isNaN(sbpVal) ? bpCentile('sbp', sexKey, bpAge, h, sbpVal) : null;
+        const dbpR = !isNaN(dbpVal) ? bpCentile('dbp', sexKey, bpAge, h, dbpVal) : null;
+        if(sbpR || dbpR) bpPct = ' '+(sbpR?bpPctText(sbpR.pct):'—')+'/'+(dbpR?bpPctText(dbpR.pct):'—');
       }
       headerParts.push('<b>RR:</b> <i>'+bpVal+' mmHg'+bpPct+'</i>');
     }
@@ -5586,49 +5376,30 @@
     kolatania:    'W przypadku kołatania proszę zmierzyć akcję serca (np. pulsoksymetr, ciśnieniomierz), wartości powyżej >170/min, czas trwania oraz akcję serca po kołataniu zapisać w zeszycie pomiarów. Ewentualnie wyposażyć się w "event recorder" EKG (np. Istel HR-2000, AliveCor, Lepu 24 EKG ER2-S) i nagrać EKG. W przypadku dłużej utrzymującego się EKG zgłosić się na SOR/izbę przyjęć/POZ celem wykonania spoczynkowego EKG.\nZ zeszytem pomiarów lub nagraniami EKG po wykonanym Holter EKG zgłosić się na kontrolę.',
     pfo:          'Ewentualna kontrola po 4 r.ż.',
     nadcisnienie: function(){
-      const age  = getEffectiveAge();
-      const sex  = (document.getElementById('sex')||{}).value || 'girl';
-      const s    = sex === 'boy' ? 'boy' : 'girl';
-      let sbp95 = '—', dbp95 = '—';
-      if(!isNaN(age) && age >= 3 && age <= 18){
-        if(age < 7){
-          // OLA: wylicz c95 z modelu wielomianowego
-          const ht = parseFloat((document.getElementById('height')||{}).value);
-          const zHt = getHeightZscore(isNaN(ht)?null:ht, age, s);
-          const a = age - 4.5;
-          const cs = POLY_OLA[s+'_sbp'], cd = POLY_OLA[s+'_dbp'];
-          if(cs && cd){
-            const lnS = cs.int+cs.z*zHt+cs.z2*zHt**2+cs.z3*zHt**3+cs.z4*zHt**4+cs.a*a+cs.a2*a**2+cs.a3*a**3+cs.a4*a**4;
-            const lnD = cd.int+cd.z*zHt+cd.z2*zHt**2+cd.z3*zHt**3+cd.z4*zHt**4+cd.a*a+cd.a2*a**2+cd.a3*a**3+cd.a4*a**4;
-            sbp95 = Math.round(Math.exp(lnS + 1.6449*cs.s));
-            dbp95 = Math.round(Math.exp(lnD + 1.6449*cd.s));
-          }
-        } else {
-          // OLAF: interpolacja z tabel
-          const ages = Object.keys(OLAF_SBP[s]).map(Number).sort((a,b)=>a-b);
-          const ag = Math.max(ages[0], Math.min(ages[ages.length-1], age));
-          let a0=ages[0], a1=ages[0];
-          for(let i=0;i<ages.length-1;i++){if(ages[i]<=ag&&ag<=ages[i+1]){a0=ages[i];a1=ages[i+1];break;}}
-          const t = a1>a0?(ag-a0)/(a1-a0):0;
-          sbp95 = Math.round(OLAF_SBP[s][a0][2]+t*(OLAF_SBP[s][a1][2]-OLAF_SBP[s][a0][2]));
-          dbp95 = Math.round(OLAF_DBP[s][a0][2]+t*(OLAF_DBP[s][a1][2]-OLAF_DBP[s][a0][2]));
-        }
-      }
-      return 'Proszę założyć zeszyt pomiarów ciśnienia: pomiaru dokonywać na ramieniu lewym, w pozycji siedzącej - spoczynek co najmniej 5 minut przed pomiarem (mankiet pediatryczny - 3/4 ramienia) wartość 95 percentyla dla wzrostu to ' + sbp95 + '/' + dbp95 + ' mm Hg.\nZ zeszytem pomiarów co najmniej po miesiącu zgłosić się do pediatry w przypadku pomiarów > 50% nieprawidłowych konsultacja nefrologiczna.';
+      // te same normy co centyle ciśnienia w belce; bez wzrostu próg dla mediany wzrostu
+      const age = getEffectiveAge();
+      const sex = (document.getElementById('sex')||{}).value === 'boy' ? 'boy' : 'girl';
+      const ht  = parseFloat((document.getElementById('height')||{}).value);
+      const hasHt = ht > 0;
+      const p95 = type => (age >= 3 && age <= 18) ? bpNorm(type, sex, age, hasHt ? bpHeightZ(sex, age, ht) : 0).p95 : '—';
+      return 'Proszę założyć zeszyt pomiarów ciśnienia: pomiaru dokonywać na ramieniu lewym, w pozycji siedzącej - spoczynek co najmniej 5 minut przed pomiarem (mankiet pediatryczny - 3/4 ramienia) wartość 95 percentyla dla ' + (hasHt ? 'wzrostu' : 'średniego wzrostu') + ' to ' + p95('sbp') + '/' + p95('dbp') + ' mm Hg.\nZ zeszytem pomiarów co najmniej po miesiącu zgłosić się do pediatry w przypadku pomiarów > 50% nieprawidłowych konsultacja nefrologiczna.';
     },
     izw:          'Profilaktyka infekcyjnego zapalenia wsierdzia (np. Amoksycylina 50 mg/kg doustnie 30-60 minut przed zabiegiem - pełny wykaz profilaktyki wg: "Wytyczne ESC 2023 dotyczące postępowania w zapaleniu wsierdzia")',
     wysilek:      'W chwili obecnej nie ma przeciwwskazań kardiologicznych do rekreacyjnego wysiłku fizycznego.',
   };
 
   const ZALECENIA_ACTIVE = {};
+  const ZALECENIA_TEXT = {};
 
   function addZalecenie(key){
     const el = document.getElementById('k_sect_zalecenia');
     if(!el) return;
     const tmplRaw = ZALECENIA_TEMPLATES[key];
-    const tmpl = typeof tmplRaw === 'function' ? tmplRaw() : tmplRaw;
+    // wyłączany tekst usuwamy w brzmieniu, w jakim był dodany (wiek lub wzrost mogły się zmienić)
+    const tmpl = ZALECENIA_ACTIVE[key] && ZALECENIA_TEXT[key] || (typeof tmplRaw === 'function' ? tmplRaw() : tmplRaw);
     if(!tmpl) return;
 
+    ZALECENIA_TEXT[key] = tmpl;
     ZALECENIA_ACTIVE[key] = !ZALECENIA_ACTIVE[key];
     const btn = document.getElementById('k_zal_btn_' + key);
     if(btn){
@@ -7271,10 +7042,7 @@
     const pct=cmrEstPct(measured,vals);
     const cls=cmrSevCls(pct);
     resEl.className='result-cell '+cls;
-    let pctLabel;
-    if(pct<=0.5) pctLabel='<1. pc';
-    else if(pct>=99.5) pctLabel='>99. pc';
-    else pctLabel=cmrFmt(pct)+'. pc';
+    const pctLabel=pctInt(pct)+'. pc';
     resEl.textContent=pctLabel;
     const pctClamped=Math.max(0,Math.min(100,pct));
     if(dotEl){dotEl.style.left=pctClamped+'%';dotEl.className='zbar-dot '+cls;}
@@ -7419,7 +7187,7 @@
       const colMap={normal:'#276749',warning:'#b7791f',error:'#e00020'};
       resEl.style.color=colMap[cls]||'#276749';
       const sign=sds>=0?'+':'';
-      const pctStr=pct<=0.5?'<1. pc':pct>=99.5?'>99. pc':cmrFmt(pct)+'. pc';
+      const pctStr=pctInt(pct)+'. pc';
       resEl.textContent=sign+cmrFmt(sds)+' SDS  ('+pctStr+')';
       const Xstr=cmrFmt(r.X);
       if(refEl) refEl.innerHTML=`ind.: ${Xstr} mL/m² &nbsp;·&nbsp; mediana: ${cmrFmt(r.M)} mL/m²`;
@@ -7619,6 +7387,7 @@
     document.getElementById('echo_imp_cancel').onclick = () => m.remove();
     document.getElementById('echo_imp_ok').onclick = () => {
       const fn = {a4c:null,a2c:null,bp:null,fac:null}; let anyF = false;
+      const ageBefore = getEffectiveAge();
       m.querySelectorAll('input[type=checkbox]').forEach(cb => {
         if(!cb.checked) return;
         const x = items[+cb.dataset.i];
@@ -7630,6 +7399,8 @@
         });
       });
       ECHO_IMPORT_FUNC = anyF ? fn : null;
+      // raport innego dziecka: wpisane ręcznie ciśnienie należy do poprzedniego pacjenta
+      if(Math.abs(getEffectiveAge() - ageBefore) > 0.002) ['bp_sbp','bp_dbp'].forEach(id => { document.getElementById(id).value = ''; });
       try { recalcAll(); } catch(e){}
       try { recalcKons(); } catch(e){}
       try { recalcActive(); } catch(e){}
