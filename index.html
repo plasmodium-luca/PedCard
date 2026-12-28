@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.39</title>
+  <title>PedCard Imperial v7.40</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -490,7 +490,7 @@
     </div>
   </div>
   <div class="field">
-    <label>Masa ciała (kg)</label>
+    <label>Masa (kg)</label>
     <div style="display:flex;align-items:center;gap:0.35rem;">
       <input type="number" id="weight" step="0.1" min="0.5" max="200"
              placeholder="—" oninput="recalcActive()" style="width:80px;"/>
@@ -7286,7 +7286,7 @@
     const items = [
       {l:'Płeć', v:sexv, u:'', sex:true},
       {l:'Data urodzenia', v:dobRaw, u:'', str:true, ids:['pt_dob']},
-      {l:'Masa ciała', v:wt, u:'kg', ids:['weight']},
+      {l:'Masa', v:wt, u:'kg', ids:['weight']},
       {l:'Wzrost', v:ht, u:'cm', ids:['height']},
       {l:'IVSd', v:mm(get(['IVSd (2D)','IVSd (MM)'],'Dist')), u:'mm', ids:['k_IVSd','IVSd']},
       {l:'LVEDD (LVIDd)', v:mm(get(['LVIDd (2D)','LVIDd (MM)'],'Dist')), u:'mm', ids:['k_LVEDD','LVEDD']},
