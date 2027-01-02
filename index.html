@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.40</title>
+  <title>PedCard Imperial v7.43</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -526,7 +526,7 @@
   <div class="bsa-result" id="bsa_display">BSA: — m²</div>
   <div id="echo_import_box" style="margin-left:auto;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:0.2rem;">
     <div style="display:flex;gap:0.35rem;">
-      <button type="button" onclick="echoOpenFolder(false)" title="Lista raportów echo z folderu" style="padding:0.25rem 0.6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">📂 Folder raportów</button>
+      <button type="button" onclick="echoOpenFolder(false)" title="Lista pacjentów z folderu raportów i jego podfolderów" style="padding:0.25rem 0.6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">📂 Folder raportów</button>
       <button type="button" onclick="document.getElementById('echo_import_file').click()" title="Wczytaj pojedynczy plik CSV" style="padding:0.25rem 0.6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">📄 Wczytaj CSV</button>
     </div>
     <span id="echo_import_banner" style="font-size:0.68rem;color:#742a2a;font-weight:700;text-align:right;white-space:nowrap;"></span>
@@ -7320,12 +7320,13 @@
     const pp = pn.split(',').map(x => x.trim());
     const pini = (pp[1] ? pp[1][0] + '.' : '') + (pp[0] ? pp[0][0] + '.' : '');
     const plabel = (pini || '?') + (pdob ? ', ur. ' + pdob : '') + (pcr ? ', raport z ' + pcr : '');
+    const pfull = [pp[1], pp[0]].filter(Boolean).join(' ');
     const old = document.getElementById('echo_import_modal'); if(old) old.remove();
     const m = document.createElement('div');
     m.id = 'echo_import_modal';
     m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
     let h = '<div style="background:#fff;border-radius:10px;padding:1rem 1.2rem;max-width:460px;width:100%;max-height:90vh;overflow:auto;font-family:\'Segoe UI\',sans-serif;">';
-    h += '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Import raportu echo</div><div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem;">Pacjent: '+plabel+'</div><div style="font-size:.72rem;color:#718096;margin-bottom:.6rem;">Sprawdź wartości przed wpisaniem. Dane identyfikujące pacjenta nie są importowane.</div>';
+    h += '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Import raportu echo</div><div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem;">Pacjent: <span id="echo_imp_name"></span></div><div style="font-size:.72rem;color:#718096;margin-bottom:.6rem;">Sprawdź wartości przed wpisaniem. Dane identyfikujące pacjenta nie są importowane.</div>';
     items.forEach((x,i) => {
       const val = x.str ? (x.v.slice(0,2)+'.'+x.v.slice(2,4)+'.'+x.v.slice(4)) : x.sex ? (x.v==='girl' ? 'dziewczynka' : 'chłopiec') : ((x.u === '%' || x.u==='kg') ? (Math.round(x.v*100)/100) : x.v);
       h += '<label style="display:flex;align-items:center;gap:.5rem;padding:.2rem 0;border-bottom:1px solid #fed7d7;font-size:.82rem;"><input type="checkbox" checked data-i="'+i+'"/><span style="flex:1">'+x.l+'</span><b>'+val+' '+x.u+'</b></label>';
@@ -7341,6 +7342,7 @@
     h += '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem;"><button type="button" id="echo_imp_cancel" style="padding:.3rem .8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;cursor:pointer;">Anuluj</button><button type="button" id="echo_imp_ok" style="padding:.3rem .8rem;border:none;border-radius:6px;background:#e00020;color:#fff;font-weight:700;cursor:pointer;">Wpisz do kalkulatora</button></div></div>';
     m.innerHTML = h;
     document.body.appendChild(m);
+    document.getElementById('echo_imp_name').textContent = (pfull || '?') + (pdob ? ', ur. ' + pdob : '') + (pcr ? ', raport z ' + pcr : '');
     document.getElementById('echo_imp_cancel').onclick = () => m.remove();
     document.getElementById('echo_imp_ok').onclick = () => {
       const fn = {a4c:null,a2c:null,bp:null,fac:null}; let anyF = false;
@@ -7370,7 +7372,7 @@
   }
 
   // ── Folder raportów (File System Access API) ───────────────────────
-  let ECHO_DIR = null, ECHO_POLL = null, ECHO_ALL = false;
+  let ECHO_DIR = null, ECHO_POLL = null, ECHO_DAY = false;
   function echoIdb(){ return new Promise((res,rej)=>{ const r = indexedDB.open('pedcard_echo',1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   async function echoIdbGet(){ try{ const db = await echoIdb(); return await new Promise(res => { const q = db.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }catch(e){ return null; } }
   async function echoIdbSet(v){ try{ const db = await echoIdb(); db.transaction('h','readwrite').objectStore('h').put(v,'dir'); }catch(e){} }
@@ -7417,58 +7419,140 @@
     return Math.floor(mm/12) + ' l.';
   }
 
+  // Pliki CSV z folderu i podfolderów (aparat zapisuje każde badanie w osobnym podfolderze pacjenta)
+  // Nazwa podfolderu: numer_Imię_Nazwisko_RRRRMMDD (data urodzenia)
+  const ECHO_DEPTH = 5;
+  const ECHO_SYSDIR = /^[@#$.]|^System Volume Information$/i;   // kosz i migawki dysku sieciowego: usunięte i stare kopie raportów
+  const ECHO_PTDIR = /^\d+_(.+)_(\d{8})$/;
+  async function echoWalk(dir, depth, path){
+    const files = [], subs = [];
+    for await (const [n,h] of dir.entries()){
+      if(h.kind === 'directory'){ if(depth > 0 && !ECHO_SYSDIR.test(n)) subs.push([n,h]); }
+      else if(/\.csv$/i.test(n)) files.push([n, h, path + n]);
+    }
+    for(let i=0; i<subs.length; i+=20){
+      // podfolder bez dostępu (np. systemowy na pendrivie) albo właśnie usunięty nie blokuje listy
+      const part = await Promise.all(subs.slice(i,i+20).map(([n,h]) => echoWalk(h, depth-1, path + n + '/').catch(() => [])));
+      part.forEach(x => files.push(...x));
+    }
+    // podfolder pacjenta bez CSV też trafia na listę, żeby było widać, że brakuje eksportu
+    if(!files.length && ECHO_PTDIR.test(path.split('/').slice(-2)[0])) files.push(['', null, path]);
+    return files;
+  }
+  function echoPerson(name, ymd){
+    const pp = name.split(/[_ ]+/).filter(Boolean);
+    return { label: pp.join(' ') || '?', who: pp.join(' ').toLowerCase() + '|' + ymd,
+      dob: ymd.slice(0,4) + '-' + ymd.slice(4,6) + '-' + ymd.slice(6,8), age: echoAgeText(+ymd.slice(0,4), +ymd.slice(4,6), +ymd.slice(6,8)) };
+  }
+
+  // Nazwa pliku bez danych pacjenta: imię, nazwisko i data urodzenia z treści raportu
+  const ECHO_HEAD = new Map();
+  async function echoFillFromFile(x){
+    const key = ECHO_DIR.name + '|' + x.path + '|' + x.t;
+    let r = ECHO_HEAD.get(key);
+    if(!r){
+      r = {};
+      try{
+        echoParseCSV(await (await x.h.getFile()).text()).slice(0,20).forEach(c => {
+          if(c[0] === 'Patient Name' && c[1]){
+            const pp = c[1].split(',').map(v => v.trim());
+            r.label = ((pp[1]||'') + ' ' + pp[0]).trim() || '?'; r.name = r.label.toLowerCase();
+          }
+          const d = c[0] === 'DOB' && (c[1]||'').match(/(\d{1,2})\D(\d{1,2})\D(\d{4})/);
+          if(d){ r.dob = d[3] + '-' + d[2].padStart(2,'0') + '-' + d[1].padStart(2,'0'); r.age = echoAgeText(+d[3], +d[2], +d[1]); }
+        });
+        ECHO_HEAD.set(key, r);
+      }catch(e){}
+    }
+    Object.assign(x, r);
+    if(r.name) x.who = r.name.replace(/[_ ]+/g,' ') + '|' + (r.dob||'').replace(/-/g,'');
+  }
+
   async function echoScan(){
     const out = [];
     let entries;
     if(ECHO_DIR.native){
       const dir = ECHO_DIR.native;
       const list = await window.pedcardNative.listCsv(dir);
-      entries = list.map(x => [x.name, { kind:'file', getFile: async () => ({ lastModified: x.mtime, text: () => window.pedcardNative.readFile(dir, x.name) }) }]);
-    } else entries = ECHO_DIR.entries();
-    for await (const [n,h] of entries){
-      if(h.kind !== 'file' || !/\.csv$/i.test(n)) continue;
-      const m = n.match(/^(\d+)_([^_]+)_([^_]+)_(\d{8})_(\d{14})\d{0,3}(?:_\d+)?\.csv$/i);
-      let t, label, dob = '', age = '';
+      entries = list.map(x => [x.name, { kind:'file', getFile: async () => ({ lastModified: x.mtime, text: () => window.pedcardNative.readFile(dir, x.name) }) }, x.name]);
+    } else entries = await echoWalk(ECHO_DIR, ECHO_DEPTH, '');
+    for(const [n,h,path] of entries){
+      if(h && !/\.csv$/i.test(n)) continue;
+      const m = n.match(/^\d+_(.+)_(\d{8})_(\d{14})\d{0,3}(?:[_ ].*)?\.csv$/i);
+      const fm = path.split('/').slice(0,-1).reverse().map(d => d.match(ECHO_PTDIR)).find(Boolean);
+      let t = 0;
       if(m){
-        const T = m[5];
+        const T = m[3];
         t = new Date(+T.slice(0,4), +T.slice(4,6)-1, +T.slice(6,8), +T.slice(8,10), +T.slice(10,12), +T.slice(12,14)).getTime();
-        label = m[2][0].toUpperCase() + '.' + m[3][0].toUpperCase() + '.';
-        dob = m[4].slice(0,4) + '-' + m[4].slice(4,6) + '-' + m[4].slice(6,8);
-        age = echoAgeText(+m[4].slice(0,4), +m[4].slice(4,6), +m[4].slice(6,8));
-      } else {
-        try{ t = (await h.getFile()).lastModified; }catch(e){ t = 0; }
-        label = '?';
+      } else if(h){
+        try{ t = (await h.getFile()).lastModified; }catch(e){}
       }
-      out.push({h, t, label, dob, age});
+      const src = m || fm;
+      out.push(Object.assign({h, t, path, label:'?', dob:'', age:'', who:path}, src ? echoPerson(src[1], src[2]) : {}));
     }
     out.sort((a,b) => b.t - a.t);
     return out;
   }
 
-  async function echoRefreshList(){
+  // Przy wielu podfolderach odczyt może trwać dłużej niż 5 s: jeden naraz, a zmiana folderu lub filtra w trakcie powtarza go
+  let ECHO_BUSY = false, ECHO_AGAIN = false;
+  async function echoRefreshList(again){
+    if(ECHO_BUSY){ if(again) ECHO_AGAIN = true; return; }
+    ECHO_BUSY = true;
+    try{
+      do { ECHO_AGAIN = false; await echoRefreshOnce(); } while(ECHO_AGAIN);
+    } finally { ECHO_BUSY = false; }
+  }
+  async function echoRefreshOnce(){
+    if(!document.getElementById('echo_list_body')) return;
+    let shown, err = null;
+    try{
+      const items = await echoScan();
+      for(const x of items) if(x.label === '?' && x.h) await echoFillFromFile(x);
+      // jeden wiersz na pacjenta (to samo imię, nazwisko i data urodzenia), w środku badania od najnowszego
+      const by = new Map();
+      items.forEach(x => { if(!by.has(x.who)) by.set(x.who, []); by.get(x.who).push(x); });
+      shown = [...by.values()].map(g => g.some(x => x.h) ? g.filter(x => x.h) : g.slice(0,1));
+      if(ECHO_DAY) shown = shown.filter(g => g[0].t >= Date.now() - 24*3600*1000);
+    }catch(e){ err = e; }
     const body = document.getElementById('echo_list_body');
-    if(!body) return;
-    let items;
-    try{ items = await echoScan(); }catch(e){ body.textContent = 'Błąd odczytu folderu: ' + e.message; return; }
-    const cut = Date.now() - 24*3600*1000;
-    const shown = ECHO_ALL ? items : items.filter(x => x.t >= cut);
+    if(!body || ECHO_AGAIN) return;
+    if(err){ body.textContent = 'Błąd odczytu folderu: ' + err.message; return; }
     body.innerHTML = '';
-    if(!shown.length){ body.innerHTML = '<div style="color:#718096;font-size:.8rem;padding:.5rem 0;">Brak raportów' + (ECHO_ALL ? '' : ' z ostatnich 24 godzin') + '.</div>'; return; }
-    shown.forEach((x,i) => {
+    if(!shown.length){ body.innerHTML = '<div style="color:#718096;font-size:.8rem;padding:.5rem 0;">Brak pacjentów z raportem CSV' + (ECHO_DAY ? ' z ostatnich 24 godzin' : ' w tym folderze') + '.</div>'; return; }
+    const pad = v => String(v).padStart(2,'0');
+    const when = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth()+1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    const load = async x => {
+      try{
+        const txt = await (await x.h.getFile()).text();
+        echoCloseList();
+        echoShowImport(echoParseCSV(txt));
+      }catch(e){ alert('Nie udało się wczytać pliku: ' + e.message); }
+    };
+    shown.forEach((g,i) => {
+      const x = g[0], newest = i === 0 && x.h;
       const b = document.createElement('button');
       b.type = 'button';
-      const d = new Date(x.t);
-      const pad = v => String(v).padStart(2,'0');
-      b.style.cssText = 'display:block;width:100%;text-align:left;padding:.4rem .5rem;margin-bottom:.25rem;border:1.5px solid ' + (i===0 ? '#e00020' : '#feb2b2') + ';border-radius:6px;background:#fff;cursor:pointer;font-size:.85rem;';
-      b.innerHTML = '<b>' + x.label + '</b>' + (x.dob ? ' · ur. ' + x.dob + (x.age ? ' (' + x.age + ')' : '') : '') + ' · <span style="color:#718096">' + pad(d.getDate()) + '.' + pad(d.getMonth()+1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '</span>' + (i===0 ? ' <span style="color:#e00020;font-size:.7rem;font-weight:800;">NAJNOWSZY</span>' : '');
-      b.onclick = async () => {
-        try{
-          const txt = await (await x.h.getFile()).text();
-          echoCloseList();
-          echoShowImport(echoParseCSV(txt));
-        }catch(e){ alert('Nie udało się wczytać pliku: ' + e.message); }
-      };
+      b.className = 'echo-pt';
+      b.style.cssText = 'display:block;width:100%;text-align:left;padding:.4rem .5rem;margin-bottom:.25rem;border:1.5px solid ' + (newest ? '#e00020' : '#feb2b2') + ';border-radius:6px;background:#fff;color:#1a202c;font-size:.85rem;' + (x.h ? 'cursor:pointer;' : 'opacity:.6;');
+      b.innerHTML = '<b></b>' + (x.dob ? ' · ur. ' + x.dob + (x.age ? ' (' + x.age + ')' : '') : '') + ' · <span style="color:#718096">' + (x.h ? when(x.t) : 'brak pliku CSV') + '</span>' + (newest ? ' <span style="color:#e00020;font-size:.7rem;font-weight:800;">NAJNOWSZY</span>' : '');
+      b.firstChild.textContent = x.label;
+      if(x.h) b.onclick = () => load(x); else b.disabled = true;
       body.appendChild(b);
+      if(g.length > 1){
+        const w = document.createElement('div');
+        w.style.cssText = 'margin:0 0 .4rem .8rem;font-size:.74rem;color:#718096;';
+        w.textContent = 'Wcześniejsze: ';
+        g.slice(1).forEach(y => {
+          const o = document.createElement('button');
+          o.type = 'button';
+          o.textContent = when(y.t);
+          o.style.cssText = 'margin:0 .25rem .2rem 0;padding:.1rem .4rem;border:1px solid #feb2b2;border-radius:5px;background:#fff;color:#742a2a;font-size:.74rem;cursor:pointer;';
+          o.onclick = () => load(y);
+          w.appendChild(o);
+        });
+        body.appendChild(w);
+      }
     });
   }
 
@@ -7483,18 +7567,18 @@
     m.id = 'echo_list_modal';
     m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:1rem;';
     m.innerHTML = '<div style="background:#fff;border-radius:10px;padding:1rem 1.2rem;max-width:460px;width:100%;max-height:90vh;overflow:auto;font-family:\'Segoe UI\',sans-serif;">'
-      + '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Raporty echo z folderu</div>'
-      + '<div style="font-size:.72rem;color:#718096;margin-bottom:.5rem;">Folder: ' + (ECHO_DIR ? ECHO_DIR.name : '') + ' · lista odświeża się co 5 s. Widoczne tylko inicjały.</div>'
-      + '<label style="font-size:.78rem;display:block;margin-bottom:.5rem;"><input type="checkbox" id="echo_list_all"/> pokaż wszystkie (nie tylko ostatnie 24 h)</label>'
+      + '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Pacjenci z folderu raportów</div>'
+      + '<div style="font-size:.72rem;color:#718096;margin-bottom:.5rem;">Folder: ' + (ECHO_DIR ? ECHO_DIR.name : '') + ' (z podfolderami) · lista odświeża się co 5 s.</div>'
+      + '<label style="font-size:.78rem;display:block;margin-bottom:.5rem;"><input type="checkbox" id="echo_list_day"/> tylko ostatnie 24 godziny</label>'
       + '<div id="echo_list_body" style="margin-bottom:.6rem;">Wczytuję…</div>'
       + '<div style="display:flex;gap:.5rem;justify-content:flex-end;"><button type="button" id="echo_list_change" style="padding:.3rem .8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;cursor:pointer;">Zmień folder</button><button type="button" id="echo_list_close" style="padding:.3rem .8rem;border:none;border-radius:6px;background:#e00020;color:#fff;font-weight:700;cursor:pointer;">Zamknij</button></div></div>';
     document.body.appendChild(m);
-    document.getElementById('echo_list_all').checked = ECHO_ALL;
-    document.getElementById('echo_list_all').onchange = e => { ECHO_ALL = e.target.checked; echoRefreshList(); };
+    document.getElementById('echo_list_day').checked = ECHO_DAY;
+    document.getElementById('echo_list_day').onchange = e => { ECHO_DAY = e.target.checked; echoRefreshList(true); };
     document.getElementById('echo_list_close').onclick = echoCloseList;
     document.getElementById('echo_list_change').onclick = () => { echoCloseList(); echoOpenFolder(true); };
-    echoRefreshList();
-    ECHO_POLL = setInterval(echoRefreshList, 5000);
+    echoRefreshList(true);
+    ECHO_POLL = setInterval(() => echoRefreshList(), 5000);
   }
 
   // przeciąganie pliku CSV na stronę
