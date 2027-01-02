@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PedCard Imperial v7.43</title>
+  <title>PedCard Imperial v7.46</title>
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7283,6 +7283,7 @@
     const mm = v => v == null ? null : Math.round(v*100)/10;   // cm -> mm, 0.1 mm
     const eda = get('RV EDA','Area'), esa = get('RV ESA','Area');
     const fac = (eda && esa != null) ? (eda-esa)/eda*100 : null;
+    // nazwy pierścieni: pakiet Adult Echo, potem Pediatric Echo ("... Annul Diam")
     const items = [
       {l:'Płeć', v:sexv, u:'', sex:true},
       {l:'Data urodzenia', v:dobRaw, u:'', str:true, ids:['pt_dob']},
@@ -7293,7 +7294,7 @@
       {l:'LVESD (LVIDs)', v:mm(get(['LVIDs (2D)','LVIDs (MM)'],'Dist')), u:'mm', ids:['k_LVESD','LVESD']},
       {l:'LVPWd', v:mm(get(['LVPWd (2D)','LVPWd (MM)'],'Dist')), u:'mm', ids:['k_LVPWd','LVPWd']},
       {l:'RVDD (RVIDd)', v:mm(get(['RVIDd (2D)','RVIDd (MM)'],'Dist')), u:'mm', ids:['k_RVDD','RVDD']},
-      {l:'AV (Ao Ann Diam)', v:mm(get('Ao Ann Diam','Dist')), u:'mm', ids:['k_AoAnn','AoAnn']},
+      {l:'AV (pierścień aortalny)', v:mm(get(['Ao Ann Diam','AV Annul Diam'],'Dist')), u:'mm', ids:['k_av_val','av_val']},
       {l:'LA area', v:get(['LA Area','LA A4Cs'],['Area','Atrial Area']), u:'cm²', ids:['k_LAA']},
       {l:'RA area', v:get(['RA area','RA A4Cs'],['Area','Atrial Area']), u:'cm²', ids:['k_RAA']},
       {l:'STJ', v:mm(get('Ao STJ Diam','Dist')), u:'mm', ids:['k_STJ']},
@@ -7302,9 +7303,9 @@
       {l:'MPA', v:mm(get('MPA Diam','Dist')), u:'mm', ids:['k_MPA']},
       {l:'RPA', v:mm(get('RPA Diam','Dist')), u:'mm', ids:['k_RPA']},
       {l:'LPA', v:mm(get('LPA Diam','Dist')), u:'mm', ids:['k_LPA']},
-      {l:'MV Diam', v:mm(get('MV Diam','Dist')), u:'mm', ids:['k_mv_val']},
-      {l:'TV Diam', v:mm(get('TV Diam','Dist')), u:'mm', ids:['k_tv_val']},
-      {l:'PV Diam', v:mm(get('PV Diam','Dist')), u:'mm', ids:['k_pv_val','k_PVAnn']},
+      {l:'MV Diam', v:mm(get(['MV Diam','MV Annul Diam'],'Dist')), u:'mm', ids:['k_mv_val']},
+      {l:'TV Diam', v:mm(get(['TV Diam','TV Annul Diam'],'Dist')), u:'mm', ids:['k_tv_val']},
+      {l:'PV Diam', v:mm(get(['PV Diam','PV Annul Diam'],'Dist')), u:'mm', ids:['k_pv_val']},
       {l:'AV Vmax', v:(x=>x==null?null:Math.round(x)/100)(get('AV Vmax','Vmax')), u:'m/s', ids:['k_av_vmax']},
       {l:'PV Vmax', v:(x=>x==null?null:Math.round(x)/100)(get('PV Vmax','Vmax')), u:'m/s', ids:['k_pv_vmax']},
       {l:'TR PGmax', v:get('TR Vmax','Max PG'), u:'mmHg', ids:['k_tv_pgmax']},
@@ -7372,7 +7373,7 @@
   }
 
   // ── Folder raportów (File System Access API) ───────────────────────
-  let ECHO_DIR = null, ECHO_POLL = null, ECHO_DAY = false;
+  let ECHO_DIR = null, ECHO_POLL = null, ECHO_DAY = '', ECHO_GROUPS = null;   // ECHO_DAY: '' = dzisiaj, 'all' = wszyscy, 'RRRR-MM-DD' = wybrany dzień
   function echoIdb(){ return new Promise((res,rej)=>{ const r = indexedDB.open('pedcard_echo',1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   async function echoIdbGet(){ try{ const db = await echoIdb(); return await new Promise(res => { const q = db.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }catch(e){ return null; } }
   async function echoIdbSet(v){ try{ const db = await echoIdb(); db.transaction('h','readwrite').objectStore('h').put(v,'dir'); }catch(e){} }
@@ -7503,23 +7504,48 @@
       do { ECHO_AGAIN = false; await echoRefreshOnce(); } while(ECHO_AGAIN);
     } finally { ECHO_BUSY = false; }
   }
+  function echoYmd(t){ const d = new Date(t), pad = v => String(v).padStart(2,'0'); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function echoSetDay(d){ ECHO_DAY = d === echoYmd(Date.now()) ? '' : d; document.getElementById('echo_day_input').value = ECHO_DAY === 'all' ? '' : ECHO_DAY || echoYmd(Date.now()); echoRenderList(); }
+  // strzałki przechodzą do najbliższego dnia z badaniami (dzisiaj liczy się zawsze)
+  function echoNearDay(dir){
+    const today = echoYmd(Date.now()), cur = ECHO_DAY && ECHO_DAY !== 'all' ? ECHO_DAY : today;
+    const days = [...new Set([today].concat(...(ECHO_GROUPS||[]).map(g => g.filter(x => x.h).map(x => echoYmd(x.t)))))].sort();
+    return dir < 0 ? days.filter(d => d < cur).pop() : days.find(d => d > cur);
+  }
   async function echoRefreshOnce(){
     if(!document.getElementById('echo_list_body')) return;
-    let shown, err = null;
+    let groups, err = null;
     try{
       const items = await echoScan();
       for(const x of items) if(x.label === '?' && x.h) await echoFillFromFile(x);
       // jeden wiersz na pacjenta (to samo imię, nazwisko i data urodzenia), w środku badania od najnowszego
       const by = new Map();
       items.forEach(x => { if(!by.has(x.who)) by.set(x.who, []); by.get(x.who).push(x); });
-      shown = [...by.values()].map(g => g.some(x => x.h) ? g.filter(x => x.h) : g.slice(0,1));
-      if(ECHO_DAY) shown = shown.filter(g => g[0].t >= Date.now() - 24*3600*1000);
+      groups = [...by.values()].map(g => g.some(x => x.h) ? g.filter(x => x.h) : g.slice(0,1));
     }catch(e){ err = e; }
     const body = document.getElementById('echo_list_body');
     if(!body || ECHO_AGAIN) return;
     if(err){ body.textContent = 'Błąd odczytu folderu: ' + err.message; return; }
+    ECHO_GROUPS = groups;
+    echoRenderList();
+  }
+  function echoRenderList(){
+    const body = document.getElementById('echo_list_body');
+    if(!body) return;
+    const all = ECHO_DAY === 'all', day = ECHO_DAY || echoYmd(Date.now());
+    const inp = document.getElementById('echo_day_input');
+    const val = all ? '' : day;
+    if(document.activeElement !== inp || ECHO_GROUPS === null) inp.value = val;
+    const on = (id, v) => { const e = document.getElementById(id); e.style.background = v ? '#e00020' : '#fff'; e.style.color = v ? '#fff' : '#742a2a'; };
+    on('echo_day_today', !ECHO_DAY); on('echo_day_all', all);
+    const prev = echoNearDay(-1), next = all ? undefined : echoNearDay(1);
+    [['echo_day_prev', prev], ['echo_day_next', next]].forEach(([id, d]) => { const e = document.getElementById(id); e.disabled = !d; e.style.opacity = d ? 1 : .35; });
+    if(!ECHO_GROUPS) return;
+    const top = Math.max(...ECHO_GROUPS.map(g => g[0].t));
+    // w wybranym dniu główny wiersz to najnowsze badanie z tego dnia, pozostałe badania pacjenta są pod nim
+    const shown = all ? ECHO_GROUPS : ECHO_GROUPS.map(g => { const a = g.filter(x => x.h && echoYmd(x.t) === day); return a.length ? [a[0]].concat(g.filter(x => x !== a[0])) : null; }).filter(Boolean).sort((a,b) => b[0].t - a[0].t);
     body.innerHTML = '';
-    if(!shown.length){ body.innerHTML = '<div style="color:#718096;font-size:.8rem;padding:.5rem 0;">Brak pacjentów z raportem CSV' + (ECHO_DAY ? ' z ostatnich 24 godzin' : ' w tym folderze') + '.</div>'; return; }
+    if(!shown.length){ body.innerHTML = '<div style="color:#718096;font-size:.8rem;padding:.5rem 0;">Brak pacjentów z raportem CSV' + (all ? ' w tym folderze' : ' z dnia ' + day.split('-').reverse().join('.')) + '.' + (!all && prev ? ' Poprzednie badania: <button type="button" id="echo_day_jump" style="padding:.1rem .4rem;border:1px solid #feb2b2;border-radius:5px;background:#fff;color:#742a2a;font-size:.78rem;cursor:pointer;">' + prev.split('-').reverse().join('.') + '</button>' : '') + '</div>'; const j = document.getElementById('echo_day_jump'); if(j) j.onclick = () => echoSetDay(prev); return; }
     const pad = v => String(v).padStart(2,'0');
     const when = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth()+1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
     const load = async x => {
@@ -7530,7 +7556,7 @@
       }catch(e){ alert('Nie udało się wczytać pliku: ' + e.message); }
     };
     shown.forEach((g,i) => {
-      const x = g[0], newest = i === 0 && x.h;
+      const x = g[0], newest = i === 0 && x.h && x.t === top;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'echo-pt';
@@ -7542,7 +7568,7 @@
       if(g.length > 1){
         const w = document.createElement('div');
         w.style.cssText = 'margin:0 0 .4rem .8rem;font-size:.74rem;color:#718096;';
-        w.textContent = 'Wcześniejsze: ';
+        w.textContent = all ? 'Wcześniejsze: ' : 'Inne badania: ';
         g.slice(1).forEach(y => {
           const o = document.createElement('button');
           o.type = 'button';
@@ -7569,12 +7595,23 @@
     m.innerHTML = '<div style="background:#fff;border-radius:10px;padding:1rem 1.2rem;max-width:460px;width:100%;max-height:90vh;overflow:auto;font-family:\'Segoe UI\',sans-serif;">'
       + '<div style="font-weight:800;color:#e00020;margin-bottom:.2rem;">Pacjenci z folderu raportów</div>'
       + '<div style="font-size:.72rem;color:#718096;margin-bottom:.5rem;">Folder: ' + (ECHO_DIR ? ECHO_DIR.name : '') + ' (z podfolderami) · lista odświeża się co 5 s.</div>'
-      + '<label style="font-size:.78rem;display:block;margin-bottom:.5rem;"><input type="checkbox" id="echo_list_day"/> tylko ostatnie 24 godziny</label>'
+      + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin-bottom:.6rem;">'
+      + '<button type="button" id="echo_day_prev" title="Poprzedni dzień z badaniami" style="padding:.25rem .6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:.78rem;font-weight:700;cursor:pointer;">◀</button>'
+      + '<input type="date" id="echo_day_input" title="Dzień badania" style="padding:.2rem .4rem;border:1.5px solid #feb2b2;border-radius:6px;font-size:.82rem;color:#1a202c;background:#fff;"/>'
+      + '<button type="button" id="echo_day_next" title="Następny dzień z badaniami" style="padding:.25rem .6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:.78rem;font-weight:700;cursor:pointer;">▶</button>'
+      + '<button type="button" id="echo_day_today" style="padding:.25rem .6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:.78rem;font-weight:700;cursor:pointer;margin-left:auto;">Dzisiaj</button>'
+      + '<button type="button" id="echo_day_all" style="padding:.25rem .6rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;color:#742a2a;font-size:.78rem;font-weight:700;cursor:pointer;">Wszyscy</button></div>'
       + '<div id="echo_list_body" style="margin-bottom:.6rem;">Wczytuję…</div>'
       + '<div style="display:flex;gap:.5rem;justify-content:flex-end;"><button type="button" id="echo_list_change" style="padding:.3rem .8rem;border:1.5px solid #feb2b2;border-radius:6px;background:#fff;cursor:pointer;">Zmień folder</button><button type="button" id="echo_list_close" style="padding:.3rem .8rem;border:none;border-radius:6px;background:#e00020;color:#fff;font-weight:700;cursor:pointer;">Zamknij</button></div></div>';
     document.body.appendChild(m);
-    document.getElementById('echo_list_day').checked = ECHO_DAY;
-    document.getElementById('echo_list_day').onchange = e => { ECHO_DAY = e.target.checked; echoRefreshList(true); };
+    // każde otwarcie zaczyna od dzisiejszych badań
+    ECHO_DAY = ''; ECHO_GROUPS = null;
+    document.getElementById('echo_day_input').onchange = e => echoSetDay(e.target.value);
+    document.getElementById('echo_day_prev').onclick = () => { const d = echoNearDay(-1); if(d) echoSetDay(d); };
+    document.getElementById('echo_day_next').onclick = () => { const d = echoNearDay(1); if(d) echoSetDay(d); };
+    document.getElementById('echo_day_today').onclick = () => echoSetDay('');
+    document.getElementById('echo_day_all').onclick = () => echoSetDay('all');
+    echoRenderList();
     document.getElementById('echo_list_close').onclick = echoCloseList;
     document.getElementById('echo_list_change').onclick = () => { echoCloseList(); echoOpenFolder(true); };
     echoRefreshList(true);
