@@ -1,5 +1,5 @@
 // Przy każdej publikacji (i przy cofaniu wersji) zmień nazwę, inaczej użytkownicy zostaną na starej kopii.
-const CACHE = 'pedcard-v7.40';
+const CACHE = 'pedcard-v7.43';
 const FILES = ['./index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
